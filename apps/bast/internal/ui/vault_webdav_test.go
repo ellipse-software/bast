@@ -32,18 +32,42 @@ func TestVaultWebDAVEntryAndSecretFields(t *testing.T) {
 	if m.form == nil || m.form.action != "vault_webdav" {
 		t.Fatal("WebDAV action did not open setup form")
 	}
-	for _, label := range []string{"Password", "Passphrase", "Confirm"} {
-		if f := m.form.fieldByLabel(label); f == nil || !f.secret {
-			t.Fatalf("%s is not a secret field", label)
+	if f := m.form.fieldByLabel("Password"); f == nil || !f.secret {
+		t.Fatal("Password is not a secret field")
+	}
+	for _, label := range []string{"Passphrase", "Confirm"} {
+		if m.form.fieldByLabel(label) != nil {
+			t.Fatalf("credentials form still asks for %s", label)
 		}
 	}
 	m.form.fieldByLabel("Directory URL").value = "https://dav.example.com/bast/"
 	m.form.fieldByLabel("Username").value = "alice"
 	m.form.fieldByLabel("Password").value = "app-password"
+	session, err := m.webDAVCredentials()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.openVaultPassphraseForm(session, false)
+	if m.form.fieldByLabel("Passphrase") == nil || !m.form.fieldByLabel("Passphrase").secret {
+		t.Fatal("new vault passphrase is not secret")
+	}
+	if m.form.fieldByLabel("Confirm") == nil || !m.form.fieldByLabel("Confirm").secret {
+		t.Fatal("new vault confirm is not secret")
+	}
 	m.form.fieldByLabel("Passphrase").value = "encryption-secret"
 	m.form.fieldByLabel("Confirm").value = "different"
-	if _, _, err := m.webDAVSubmission(); err == nil || !strings.Contains(err.Error(), "passphrase") {
+	if _, _, _, err := m.passphraseSubmission(); err == nil || !strings.Contains(err.Error(), "match") {
 		t.Fatalf("mismatched passphrases accepted: %v", err)
+	}
+	m.openVaultPassphraseForm(session, true)
+	if m.form.fieldByLabel("Confirm") != nil {
+		t.Fatal("existing WebDAV vault asks for confirmation")
+	}
+	m.form.fieldByLabel("Passphrase").value = "encryption-secret"
+	linked, pass, existing, err := m.passphraseSubmission()
+	passwordKept := linked.WebDAV != nil && linked.WebDAV.Password == "app-password"
+	if err != nil || !existing || pass != "encryption-secret" || !passwordKept {
+		t.Fatalf("existing passphrase submission failed: existing=%v err=%v passOK=%v passwordKept=%v", existing, err, pass == "encryption-secret", passwordKept)
 	}
 	if _, err := os.Stat(m.vaultSessionPath()); !os.IsNotExist(err) {
 		t.Fatal("invalid form persisted a session")
@@ -192,7 +216,7 @@ func TestVaultWebDAVLinkKeepsAPIPreference(t *testing.T) {
 	session := vault.Session{Backend: "webdav", WebDAV: &vault.WebDAVConfig{
 		URL: server.URL + "/", Username: "alice", Password: "app-password",
 	}}
-	msg := m.vaultCompleteLink(session, "encryption-secret")
+	msg := m.vaultCompleteLink(session, "encryption-secret", false)
 	pull, ok := msg.(vaultPullMsg)
 	if !ok || pull.err != nil {
 		t.Fatalf("link = %#v", msg)

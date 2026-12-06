@@ -69,6 +69,19 @@ func ClientForSession(s Session) *Client {
 	return c
 }
 
+// ClientForLogin keeps the server chosen by OTP or WebDAV setup.
+// EffectiveAPIBase would send that token to BAST_VAULT_API when both are set.
+func ClientForLogin(s Session) *Client {
+	c := ClientForSession(s)
+	if s.Backend == "webdav" {
+		return c
+	}
+	if base := NormalizeAPIBase(s.APIBase); base != "" {
+		c.BaseURL = base
+	}
+	return c
+}
+
 func SessionPath(stateFile string) string {
 	return filepath.Join(filepath.Dir(stateFile), "vault-session.json")
 }

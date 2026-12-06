@@ -251,6 +251,32 @@ func TestVaultLinkUsesSessionAPIInsteadOfEnv(t *testing.T) {
 	}
 }
 
+func TestVaultLinkWrongPassphraseDoesNotSave(t *testing.T) {
+	t.Setenv("BAST_NO_TELEMETRY", "1")
+	t.Setenv("BAST_VAULT_API", "https://unused-api.example.invalid")
+	cfg := vaultDAVServer(t)
+	session := vault.Session{Backend: "webdav", WebDAV: cfg}
+	owner, _ := webDAVRunner(t)
+	if err := owner.vaultLink(session, "encryption-secret", "merge"); err != nil {
+		t.Fatal(err)
+	}
+	other, _ := webDAVRunner(t)
+	err := other.vaultLink(session, "wrong-secret", "merge")
+	if err == nil || err.Error() != vault.PassphraseRejected {
+		t.Fatalf("err = %v", err)
+	}
+	if _, statErr := os.Stat(vault.SessionPath(other.Paths.StateFile)); !os.IsNotExist(statErr) {
+		t.Fatal("wrong passphrase saved a session")
+	}
+	if _, statErr := os.Stat(vault.PassphrasePath(other.Paths.StateFile)); !os.IsNotExist(statErr) {
+		t.Fatal("wrong passphrase was stored")
+	}
+	again, _ := webDAVRunner(t)
+	if err := again.vaultLink(session, "encryption-secret", "merge"); err != nil {
+		t.Fatalf("original vault no longer opens: %v", err)
+	}
+}
+
 func TestVaultWebDAVFlagsAndHelp(t *testing.T) {
 	r, _ := webDAVRunner(t)
 	for _, args := range [][]string{

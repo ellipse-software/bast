@@ -40,6 +40,11 @@ type filesPane struct {
 	alias         string
 	connecting    bool
 	connectCancel context.CancelFunc
+	// disconnected keeps alias and cwd after the SFTP transport dies.
+	disconnected bool
+	// reconnectPath is the directory a reconnect should reopen. It survives a
+	// failed attempt so the next r returns to the same place.
+	reconnectPath string
 	hostCursor    int
 	hostSearch    string
 }
@@ -89,12 +94,13 @@ type filesListMsg struct {
 }
 
 type filesConnectMsg struct {
-	pane    int
-	gen     uint64
-	session *files.Session
-	cwd     string
-	err     error
-	alias   string
+	pane     int
+	gen      uint64
+	session  *files.Session
+	cwd      string
+	err      error
+	alias    string
+	fellBack bool
 }
 
 type filesTransferDoneMsg struct {
@@ -149,7 +155,7 @@ func (m *App) openFilesForHost(host sshconfig.Host) tea.Cmd {
 	m.section = filesSection
 	m.search = ""
 	m.files.focus = 1
-	cmds := []tea.Cmd{m.connectFilesHost(1, host)}
+	cmds := []tea.Cmd{m.connectFilesHost(1, host, "")}
 	if !m.files.panes[0].pickingHost() {
 		cmds = append(cmds, m.refreshFilesPane(0))
 	}
@@ -217,7 +223,7 @@ func (p *filesPane) connected() bool {
 }
 
 func (p *filesPane) pickingHost() bool {
-	return p.kind == filesPaneRemote && p.session == nil
+	return p.kind == filesPaneRemote && p.session == nil && !p.disconnected
 }
 
 // pickerHeader is the line above the host list. An idle picker has none.
@@ -259,6 +265,8 @@ func (p *filesPane) closeSession() {
 	}
 	p.alias = ""
 	p.connecting = false
+	p.disconnected = false
+	p.reconnectPath = ""
 	p.cwd = ""
 	p.entries = nil
 	p.cursor = 0
@@ -481,6 +489,13 @@ func (m *App) updateFilesKeys(key string) (tea.Model, tea.Cmd) {
 				pane.connectCancel = nil
 			}
 			pane.connecting = false
+			if pane.reconnectPath != "" {
+				pane.kind = filesPaneRemote
+				pane.disconnected = true
+				pane.cwd = pane.reconnectPath
+				pane.err = filesLostHint
+				return m, m.setNotice("Connect cancelled")
+			}
 			return m, m.setNotice("Connect cancelled")
 		}
 		return m, nil
@@ -702,7 +717,7 @@ func (m *App) updateFilesHostSearch(key string, pane *filesPane) (tea.Model, tea
 
 func (m *App) beginFilesPathEdit() (tea.Model, tea.Cmd) {
 	pane := m.filesFocusedPane()
-	if pane.pickingHost() {
+	if pane.pickingHost() || pane.disconnected {
 		return m, nil
 	}
 	pane.pathEdit = true
@@ -775,6 +790,9 @@ func (m *App) activateFilesSelection() (tea.Model, tea.Cmd) {
 
 func (m *App) enterFilesDirectory() (tea.Model, tea.Cmd) {
 	pane := m.filesFocusedPane()
+	if pane.disconnected {
+		return m, nil
+	}
 	if pane.pickingHost() {
 		return m.expandFilesPickerRow()
 	}
@@ -790,7 +808,7 @@ func (m *App) enterFilesDirectory() (tea.Model, tea.Cmd) {
 
 func (m *App) filesParent() (tea.Model, tea.Cmd) {
 	pane := m.filesFocusedPane()
-	if pane.pickingHost() {
+	if pane.pickingHost() || pane.disconnected {
 		return m, nil
 	}
 	var parent string

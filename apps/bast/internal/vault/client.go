@@ -212,6 +212,20 @@ func (c *Client) GetVault(ctx context.Context, ifNoneMatch string) (VaultGetResu
 	}, nil
 }
 
+// RemoteHasVault reports whether the remote stores ciphertext.
+// A missing vault is false. Lookup failures are returned so the caller does
+// not ask someone to invent a passphrase for a vault it could not see.
+func RemoteHasVault(ctx context.Context, client *Client) (bool, error) {
+	if client == nil {
+		return false, errors.New("vault client is required")
+	}
+	got, err := client.GetVault(ctx, "")
+	if err != nil {
+		return false, err
+	}
+	return len(got.Ciphertext) > 0, nil
+}
+
 func (c *Client) PutVault(ctx context.Context, ciphertext []byte, ifMatch string) (VaultMeta, error) {
 	if c.WebDAV != nil {
 		return c.webDAVPut(ctx, ciphertext, ifMatch)

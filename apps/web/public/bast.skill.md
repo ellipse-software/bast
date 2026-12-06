@@ -185,7 +185,7 @@ Import from stdin without shell history: `bast keys import work --private - < id
 
 ## Vault
 
-Vault syncs Bast-managed hosts and keys. The encryption passphrase stays on this machine.
+Vault syncs Bast-managed hosts and keys. The encryption passphrase stays on this machine. Login checks whether the account or directory already has a vault. An existing vault asks for that passphrase. A new vault asks you to choose one and confirm it.
 
 ```sh
 bast vault login [--email address] [--api url] [--accept-terms] [--mode merge|replace_local|replace_remote]
@@ -197,7 +197,7 @@ bast vault logout
 bast vault passphrase [--force]
 ```
 
-`--webdav` stores the encrypted vault in a WebDAV directory you already have, with no Bast account. The command prompts for the WebDAV password and the encryption passphrase. `BAST_WEBDAV_PASSWORD` can supply only the WebDAV password. HTTPS is required except on loopback. The server must send strong ETags and honor `If-Match` and `If-None-Match: *`. Logout removes this machine's WebDAV credentials and leaves the remote file in place. WebDAV login does not support `--json` or `--no-input`. Hosted `bast vault login` still requires `--accept-terms` under `--json` / `--no-input`.
+`--webdav` stores the encrypted vault in a WebDAV directory you already have, with no Bast account. The command prompts for the WebDAV password, checks the directory, then asks for the existing vault passphrase or a new one. `BAST_WEBDAV_PASSWORD` can supply only the WebDAV password. HTTPS is required except on loopback. The server must send strong ETags and honor `If-Match` and `If-None-Match: *`. Logout removes this machine's WebDAV credentials and leaves the remote file in place. WebDAV login does not support `--json` or `--no-input`. Hosted `bast vault login` still requires `--accept-terms` under `--json` / `--no-input`.
 
 ## Cloud sync
 
@@ -347,7 +347,7 @@ Requires the `boxd` CLI on `PATH` and `boxd auth login`. Bast does not store a b
 
 ## Files (SFTP)
 
-TUI Files tab (`5`) is a dual-pane browser over OpenSSH SFTP. Both panes open on a host picker: Local first, then the same groups as Hosts. A pane shows `local` or the host name only after you choose it. Shift+D returns a pane to the picker from a local directory or a connected host. Enter toggles a group in the picker. Left and Right move to the parent directory and into the selected directory. Prefer the TUI for interactive transfers; use OpenSSH/`scp`/`sftp` directly when scripting file copies.
+TUI Files tab (`5`) is a dual-pane browser over OpenSSH SFTP. Both panes open on a host picker: Local first, then the same groups as Hosts. A pane shows `local` or the host name only after you choose it. Shift+D returns a pane to the picker from a local directory or a connected host. Enter toggles a group in the picker. Left and Right move to the parent directory and into the selected directory. When the SFTP connection drops, the pane keeps that directory and shows `r` reconnect. `r` or Enter opens the same host and directory again. If the directory is gone, the pane opens the home directory. Prefer the TUI for interactive transfers; use OpenSSH/`scp`/`sftp` directly when scripting file copies.
 
 TUI tabs: `[1] Hosts` `[2] Keys` `[3] Vault` `[4] Sync` `[5] Files`. Vault is encrypted Bast-managed host/key sync. Sync is cloud VM import (GCP/AWS/Azure/Boat/Upstash/Vercel/Hetzner/BitQate/Railway/Fly.io/DigitalOcean/boxd). `BAST_NO_VAULT=1` hides Vault and rejects `bast vault`. `BAST_NO_SYNC=1` hides Sync and rejects `bast sync` plus the provider commands (`bast boat`, `bast upstash`, `bast vercel`, `bast hetzner`, `bast bitqate`, `bast railway`, `bast fly`, `bast digitalocean`, `bast boxd`). Remaining tabs are numbered from 1 with no gaps. Hosts already imported stay usable. Hosted `bast vault login` requires `--accept-terms` under `--json` / `--no-input`. First TUI with no hosts shows the logo, the slogan, and a short welcome. Any key continues to Hosts, on a history suggestion when one is waiting. `Ctrl+C` quits without dismissing it. `BAST_NO_ONBOARDING=1` disables it. About (`v`) then `o` shows it again.
 

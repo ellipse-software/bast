@@ -29,7 +29,7 @@ bast vault login --email you@example.com --accept-terms
 1. Enter your email.
 2. On hosted bast.sh, accept the [Terms of Service](/legal/terms) and [Privacy Policy](/legal/privacy). Self-hosted API bases skip this step.
 3. Paste the one-time code from email.
-4. Choose a vault passphrase (and confirm it).
+4. Bast checks the account. An existing vault asks for that passphrase. A new vault asks you to choose one and confirm it.
 
 `--json` / `--no-input` require `--accept-terms` when talking to `https://bast.sh`.
 
@@ -85,13 +85,13 @@ By default Bast talks to `https://bast.sh`. To keep vault storage on your own in
 
 Alternatively, sync directly to an existing WebDAV directory. This uses the same local encryption and merge rules, with no Bast API, email login, Cloudflare, or Upstash required.
 
-In the TUI, log out of an existing vault if needed, then choose **Vault → Link WebDAV**. Enter the directory URL, WebDAV username and password (or app password), and a separate vault encryption passphrase. From the CLI:
+In the TUI, log out of an existing vault if needed, then choose **Vault → Link WebDAV**. Enter the directory URL, username, and password (or app password). Bast checks the directory, then asks for the existing vault passphrase or a new one. From the CLI:
 
 ```bash
 bast vault login --webdav https://dav.example.com/bast/ --username alice
 ```
 
-The CLI prompts for the WebDAV password and the encryption passphrase. `BAST_WEBDAV_PASSWORD` can supply the WebDAV password during login; the encryption passphrase is still entered interactively. WebDAV login does not support `--json` or `--no-input`. Use the final directory URL, without embedded credentials, query parameters, or redirects. HTTPS is required, except for loopback HTTP used in local testing. This version supports HTTP Basic authentication, including app passwords; Digest and browser-based SSO are not supported.
+The CLI prompts for the WebDAV password, checks the directory, then asks for the existing vault passphrase or a new one. `BAST_WEBDAV_PASSWORD` can supply the WebDAV password during login; the vault passphrase is still entered interactively. WebDAV login does not support `--json` or `--no-input`. Use the final directory URL, without embedded credentials, query parameters, or redirects. HTTPS is required, except for loopback HTTP used in local testing. This version supports HTTP Basic authentication, including app passwords; Digest and browser-based SSO are not supported.
 
 Bast writes `bast-vault.json` inside the directory. Create the directory first and grant read, create, update, and delete permissions. Linking briefly creates and deletes a random `.bast-probe-*` file to verify safe conditional writes, without touching an existing vault. The server must provide **strong ETags**, honor `If-Match` on updates, and honor `If-None-Match: *` on creation. A service which only supports unconditional file uploads cannot safely synchronize multiple machines and is rejected. If the server temporarily returns a weak ETag immediately after an upload, Bast waits briefly for a strong one; permanently weak or missing ETags are rejected.
 

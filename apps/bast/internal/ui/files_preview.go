@@ -95,6 +95,12 @@ func (m *App) handleFilesPreviewMsg(msg filesPreviewMsg) tea.Cmd {
 	m.files.preview.loading = false
 	m.files.preview.offset = 0
 	if msg.err != nil {
+		paneIndex := m.files.preview.pane
+		if paneIndex >= 0 && paneIndex <= 1 && m.files.panes[paneIndex].kind == filesPaneRemote && files.ConnectionLost(msg.err) {
+			m.closeFilesPreview()
+			m.noteFilesConnectionLost(paneIndex)
+			return nil
+		}
 		m.files.preview.err = msg.err.Error()
 		m.files.preview.result = files.Preview{}
 		return nil

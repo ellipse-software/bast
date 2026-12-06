@@ -6,6 +6,9 @@ User-facing changes to Bast (CLI, installers, and behaviour). Website-only chang
 
 ### Added
 
+- Files: when an SFTP connection drops, the pane keeps its directory. `r` or Enter reconnects there. If that directory is gone, the pane opens the home directory.
+- Vault login checks the account or WebDAV directory before the passphrase prompt. An existing vault asks for that passphrase. A new vault asks you to choose one and confirm it.
+
 ## v0.12.1 - 2026-11-22
 
 ### Added

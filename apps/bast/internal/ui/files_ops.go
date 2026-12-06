@@ -52,6 +52,8 @@ func (m *App) refreshAllFilesPanes() tea.Cmd {
 	return tea.Batch(m.refreshFilesPane(0), m.refreshFilesPane(1))
 }
 
+const filesLostHint = "Connection lost · r reconnect"
+
 func filesConnectErrorNotice(err error) string {
 	if err == nil {
 		return ""
@@ -160,7 +162,7 @@ func prepareTimeoutForHost(host sshconfig.Host) time.Duration {
 	}
 }
 
-func (m *App) connectFilesHost(index int, host sshconfig.Host) tea.Cmd {
+func (m *App) connectFilesHost(index int, host sshconfig.Host, restore string) tea.Cmd {
 	if host.Synced && host.SyncSource == "vercel" {
 		return m.setNotice("Vercel Sandboxes are not OpenSSH; SFTP is unavailable")
 	}
@@ -171,6 +173,7 @@ func (m *App) connectFilesHost(index int, host sshconfig.Host) tea.Cmd {
 	pane.connecting = true
 	pane.alias = host.Alias
 	pane.err = ""
+	pane.reconnectPath = restore
 	pane.connectGen++
 	gen := pane.connectGen
 	ctx, cancel := context.WithTimeout(context.Background(), prepareTimeoutForHost(host))
@@ -204,13 +207,55 @@ func (m *App) connectFilesHost(index int, host sshconfig.Host) tea.Cmd {
 		if err != nil {
 			return filesConnectMsg{pane: index, gen: gen, alias: alias, err: err}
 		}
-		cwd, err := session.Home()
+		cwd, fellBack, err := session.ResumeDir(restore)
 		if err != nil {
 			_ = session.Close()
 			return filesConnectMsg{pane: index, gen: gen, alias: alias, err: err}
 		}
-		return filesConnectMsg{pane: index, gen: gen, session: session, cwd: cwd, alias: alias}
+		return filesConnectMsg{pane: index, gen: gen, session: session, cwd: cwd, alias: alias, fellBack: fellBack}
 	}
+}
+
+func (m *App) reconnectFilesPane(index int) tea.Cmd {
+	if index < 0 || index > 1 {
+		return nil
+	}
+	pane := &m.files.panes[index]
+	if !pane.disconnected || pane.alias == "" {
+		return nil
+	}
+	host, ok := m.findHost(pane.alias)
+	if !ok {
+		host = sshconfig.Host{Alias: pane.alias}
+	}
+	return m.connectFilesHost(index, host, pane.cwd)
+}
+
+func (m *App) noteFilesConnectionLost(index int) {
+	if index < 0 || index > 1 {
+		return
+	}
+	pane := &m.files.panes[index]
+	if pane.kind != filesPaneRemote {
+		return
+	}
+	alias := pane.alias
+	cwd := pane.cwd
+	if pane.session != nil {
+		_ = pane.session.Close()
+		pane.session = nil
+	}
+	pane.alias = alias
+	pane.cwd = cwd
+	pane.disconnected = true
+	pane.connecting = false
+	pane.loading = false
+	pane.entries = nil
+	pane.cursor = 0
+	pane.offset = 0
+	pane.err = filesLostHint
+	pane.listGen++
+	pane.clearMarks()
 }
 
 func (m *App) filesPrepareFn(host sshconfig.Host) func(func(string)) error {
@@ -356,11 +401,16 @@ func (m *App) handleFilesListMsg(msg filesListMsg) tea.Cmd {
 	}
 	pane.loading = false
 	if msg.err != nil {
+		if pane.kind == filesPaneRemote && files.ConnectionLost(msg.err) {
+			m.noteFilesConnectionLost(msg.pane)
+			return nil
+		}
 		pane.err = msg.err.Error()
 		pane.entries = nil
 		return nil
 	}
 	pane.err = ""
+	pane.disconnected = false
 	pane.entries = msg.entries
 	pane.clamp()
 	return nil
@@ -380,11 +430,22 @@ func (m *App) handleFilesConnectMsg(msg filesConnectMsg) tea.Cmd {
 	pane.connecting = false
 	pane.connectCancel = nil
 	if msg.err != nil {
-		pane.alias = ""
 		if msg.session != nil {
 			_ = msg.session.Close()
 		}
 		notice := filesConnectErrorNotice(msg.err)
+		if pane.reconnectPath != "" {
+			pane.kind = filesPaneRemote
+			pane.alias = msg.alias
+			pane.cwd = pane.reconnectPath
+			pane.disconnected = true
+			pane.session = nil
+			pane.entries = nil
+			pane.loading = false
+			pane.err = filesLostHint
+			return m.setNotice(notice)
+		}
+		pane.alias = ""
 		return m.setNotice(notice)
 	}
 	if pane.session != nil {
@@ -394,10 +455,17 @@ func (m *App) handleFilesConnectMsg(msg filesConnectMsg) tea.Cmd {
 	pane.alias = msg.alias
 	pane.cwd = msg.cwd
 	pane.cursor = 0
+	pane.err = ""
+	pane.disconnected = false
+	pane.reconnectPath = ""
 	pane.clearMarks()
 	m.files.focus = msg.pane
 	telemetry.Track("files_connect", m.version)
-	return tea.Batch(m.refreshFilesPane(msg.pane), m.setNotice(msg.alias))
+	notice := msg.alias
+	if msg.fellBack {
+		notice = msg.alias + " · path missing"
+	}
+	return tea.Batch(m.refreshFilesPane(msg.pane), m.setNotice(notice))
 }
 
 func (m *App) handleFilesTransferDone(msg filesTransferDoneMsg) tea.Cmd {
@@ -521,6 +589,10 @@ func (m *App) handleFilesOpDone(msg filesOpDoneMsg) tea.Cmd {
 	}
 	pane := &m.files.panes[msg.pane]
 	if msg.err != nil {
+		if pane.kind == filesPaneRemote && files.ConnectionLost(msg.err) {
+			m.noteFilesConnectionLost(msg.pane)
+			return m.setNotice(filesLostHint)
+		}
 		return m.setNotice(msg.err.Error())
 	}
 	pane.clearMarks()

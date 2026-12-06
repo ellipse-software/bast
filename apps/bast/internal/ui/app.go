@@ -818,7 +818,32 @@ func (m *App) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			m.setError(msg.err)
 			return m, nil
 		}
-		m.openVaultPassphraseForm(msg.email, msg.token, msg.userID, msg.deviceID, msg.apiBase, true)
+		m.beginVaultBusy("Checking vault…")
+		return m, m.probeVaultCmd(vault.Session{
+			Email:    msg.email,
+			Token:    msg.token,
+			UserID:   msg.userID,
+			DeviceID: msg.deviceID,
+			APIBase:  msg.apiBase,
+		})
+	case vaultProbeMsg:
+		if msg.opGen != 0 && msg.opGen != m.vaultOpGen {
+			return m, nil
+		}
+		m.clearVaultBusy()
+		if !msg.ok && msg.err == nil {
+			return m, nil
+		}
+		if msg.err != nil {
+			telemetry.Track("vault_link_fail", m.version)
+			if msg.session.Backend == "webdav" {
+				m.reopenVaultWebDAVForm(msg.session, msg.err.Error())
+				return m, nil
+			}
+			m.setError(msg.err)
+			return m, nil
+		}
+		m.openVaultPassphraseForm(msg.session, msg.existing)
 		return m, nil
 	case vaultUnlockedMsg:
 		m.clearVaultBusy()
@@ -834,6 +859,22 @@ func (m *App) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.setNotice("Vault unlocked")
 	case vaultPullMsg:
 		if msg.opGen != 0 && msg.opGen != m.vaultOpGen {
+			return m, nil
+		}
+		if msg.err != nil && msg.retrySession != nil {
+			m.vaultBusyHoldLoad = false
+			m.clearVaultBusy()
+			if msg.badPassphrase {
+				m.forgetVaultPassphrase()
+			}
+			m.vaultStatus = ""
+			if msg.linked {
+				telemetry.Track("vault_link_fail", m.version)
+			}
+			m.openVaultPassphraseForm(*msg.retrySession, msg.retryExisting)
+			if m.form != nil {
+				m.form.validationError = msg.err.Error()
+			}
 			return m, nil
 		}
 		if msg.session != nil {

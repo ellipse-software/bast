@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -26,6 +27,18 @@ type vaultPullMsg struct {
 	passphrase    string // set on successful link; applied in Update
 	session       *vault.Session
 	opGen         uint64
+	// retrySession reopens the passphrase form after a failure that happened
+	// before auth was saved. A wrong passphrase must not be persisted.
+	retrySession  *vault.Session
+	retryExisting bool
+}
+
+type vaultProbeMsg struct {
+	session  vault.Session
+	existing bool
+	err      error
+	ok       bool
+	opGen    uint64
 }
 
 type vaultConflictMsg struct {
@@ -718,24 +731,50 @@ func (m *App) openVaultCodeForm(email, apiBase string) {
 	})
 }
 
-func (m *App) openVaultPassphraseForm(email, token, userID, deviceID, apiBase string, firstLink bool) {
+func (m *App) openVaultPassphraseForm(session vault.Session, existing bool) {
+	session = normalizeLoginSession(session)
+	prompt := vault.LoginPrompt{Existing: existing, Directory: session.Backend == "webdav"}
 	fields := []field{
-		{label: "Email", value: email, hidden: true},
-		{label: "Token", value: token, hidden: true},
-		{label: "UserID", value: userID, hidden: true},
-		{label: "DeviceID", value: deviceID, hidden: true},
-		{label: "APIBase", value: apiBase, hidden: true},
-		{label: "FirstLink", value: fmt.Sprintf("%t", firstLink), hidden: true},
-		{label: "Passphrase", description: "Encrypts the vault locally. Never sent to Bast", placeholder: "vault passphrase", secret: true},
-		{label: "Confirm", description: "Re-enter passphrase", placeholder: "confirm passphrase", secret: true},
+		{label: "Existing", value: fmt.Sprintf("%t", existing), hidden: true},
+		{label: "Backend", value: session.Backend, hidden: true},
+		{label: "Email", value: session.Email, hidden: true},
+		{label: "Token", value: session.Token, hidden: true},
+		{label: "UserID", value: session.UserID, hidden: true},
+		{label: "DeviceID", value: session.DeviceID, hidden: true},
+		{label: "APIBase", value: session.APIBase, hidden: true},
 	}
-	m.openForm("Vault: encryption passphrase", "vault_passphrase", fields)
+	if session.WebDAV != nil {
+		fields = append(fields,
+			field{label: "Directory URL", value: session.WebDAV.URL, hidden: true},
+			field{label: "Username", value: session.WebDAV.Username, hidden: true},
+			field{label: "Password", value: session.WebDAV.Password, hidden: true},
+		)
+	}
+	fields = append(fields, field{
+		label: "Passphrase", description: prompt.Detail(), placeholder: prompt.Placeholder(), secret: true,
+	})
+	if !existing {
+		fields = append(fields, field{
+			label:       "Confirm",
+			description: prompt.ConfirmDetail(),
+			placeholder: "confirm passphrase",
+			secret:      true,
+		})
+	}
+	m.openForm(prompt.Title(), "vault_passphrase", fields)
+}
+
+func normalizeLoginSession(session vault.Session) vault.Session {
+	if session.Backend != "webdav" && strings.TrimSpace(session.APIBase) == "" {
+		session.APIBase = vault.DefaultAPIBase
+	}
+	return session
 }
 
 func (m *App) openVaultUnlockForm(next string) {
 	m.openForm("Vault: unlock", "vault_unlock", []field{
 		{label: "Next", value: next, hidden: true},
-		{label: "Passphrase", description: "Local encryption key. Never sent to Bast", placeholder: "vault passphrase", secret: true},
+		{label: "Passphrase", description: "Enter the passphrase for this vault. Never sent to Bast", placeholder: "existing passphrase", secret: true},
 	})
 }
 
@@ -922,27 +961,40 @@ func (m *App) submitVaultAPIBase() tea.Cmd {
 	return m.setNotice(notice)
 }
 
-func (m *App) submitVaultPassphrase() tea.Cmd {
-	pass := m.formValue("Passphrase")
-	confirm := m.formValue("Confirm")
-	if pass == "" {
-		m.form.validationError = "Passphrase is required"
-		return nil
+func (m *App) passphraseSubmission() (vault.Session, string, bool, error) {
+	if m.form == nil {
+		return vault.Session{}, "", false, errors.New("passphrase form is closed")
 	}
-	if pass != confirm {
-		m.form.validationError = "Passphrases did not match"
-		return nil
+	existing := m.formValue("Existing") == "true"
+	pass := m.formValue("Passphrase")
+	if pass == "" {
+		return vault.Session{}, "", existing, errors.New("Passphrase is required")
+	}
+	if !existing && pass != m.formValue("Confirm") {
+		return vault.Session{}, "", existing, errors.New("Passphrases did not match")
 	}
 	session := vault.Session{
+		Backend:  m.formValue("Backend"),
 		Email:    m.formValue("Email"),
 		Token:    m.formValue("Token"),
 		UserID:   m.formValue("UserID"),
 		DeviceID: m.formValue("DeviceID"),
 		APIBase:  m.formValue("APIBase"),
 	}
-	passphrase := pass
+	if session.Backend == "webdav" {
+		session.WebDAV = &vault.WebDAVConfig{
+			URL:      m.formValue("Directory URL"),
+			Username: m.formValue("Username"),
+			Password: m.formValue("Password"),
+		}
+	}
+	return session, pass, existing, nil
+}
+
+func (m *App) linkVaultPassphrase(session vault.Session, passphrase string, existing bool) tea.Cmd {
+	opGen := m.vaultOpGen
 	return func() tea.Msg {
-		return m.vaultCompleteLink(session, passphrase)
+		return withVaultOp(m.vaultCompleteLink(session, passphrase, existing), opGen)
 	}
 }
 
@@ -1128,20 +1180,53 @@ func (m *App) formValue(label string) string {
 	return ""
 }
 
-func (m *App) vaultCompleteLink(session vault.Session, passphrase string) tea.Msg {
+func (m *App) vaultCompleteLink(session vault.Session, passphrase string, existingHint bool) tea.Msg {
 	if !session.Linked() {
 		return vaultPullMsg{err: fmt.Errorf("vault link missing token"), interactive: true, linked: true}
 	}
 	if prev, err := vault.LoadSession(m.vaultSessionPath()); err == nil {
 		session = vault.RememberedAPIBase(prev, session)
 	}
-	if session.Backend != "webdav" && strings.TrimSpace(session.APIBase) == "" {
-		session.APIBase = vault.DefaultAPIBase
+	session = normalizeLoginSession(session)
+	retry := func(err error, existing bool, bad bool) vaultPullMsg {
+		cp := session
+		return vaultPullMsg{
+			err:           err,
+			badPassphrase: bad,
+			interactive:   true,
+			linked:        true,
+			retrySession:  &cp,
+			retryExisting: existing,
+		}
 	}
-	// Persist auth before merge/apply/push so a later network error cannot leave
-	// hosts/keys on disk while the machine still looks "not linked".
+
+	client := vault.ClientForLogin(session)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	remoteGet, err := client.GetVault(ctx, "")
+	if err != nil {
+		return retry(err, existingHint, false)
+	}
+	existing := len(remoteGet.Ciphertext) > 0
+	var remoteDoc vault.Document
+	if existing {
+		doc, decErr := vault.Decrypt(remoteGet.Ciphertext, passphrase)
+		if decErr != nil {
+			return retry(errors.New(vault.PassphraseRejected), true, true)
+		}
+		remoteDoc = doc
+	}
+	packer := vault.Packer{Paths: m.paths, Config: m.config, Keyring: m.keyring, Store: m.metadata}
+	localDoc, err := packer.Pack()
+	if err != nil {
+		return retry(err, existing, false)
+	}
+
+	// Persist auth only after an existing vault opens, or an empty one is
+	// confirmed. A later apply or upload failure must not leave hosts on disk
+	// while the machine still looks unlinked. A rejected passphrase is not saved.
 	if err := vault.SaveSession(m.vaultSessionPath(), session); err != nil {
-		return vaultPullMsg{err: err, interactive: true, linked: true}
+		return retry(err, existing, false)
 	}
 	if err := vault.SavePassphrase(m.vaultPassphrasePath(), passphrase); err != nil {
 		sessionCopy := session
@@ -1157,25 +1242,9 @@ func (m *App) vaultCompleteLink(session vault.Session, passphrase string) tea.Ms
 		return msg
 	}
 
-	client := vault.ClientForSession(session)
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	remoteGet, err := client.GetVault(ctx, "")
-	if err != nil {
-		return withSession(vaultPullMsg{err: err})
-	}
-	packer := vault.Packer{Paths: m.paths, Config: m.config, Keyring: m.keyring, Store: m.metadata}
-	localDoc, err := packer.Pack()
-	if err != nil {
-		return withSession(vaultPullMsg{err: err})
-	}
 	merged := localDoc
 	notice := "Vault linked"
-	if len(remoteGet.Ciphertext) > 0 {
-		remoteDoc, decErr := vault.Decrypt(remoteGet.Ciphertext, passphrase)
-		if decErr != nil {
-			return withSession(vaultPullMsg{err: decErr})
-		}
+	if existing {
 		result := vault.Merge(localDoc, remoteDoc, vault.MergeModeMerge)
 		if len(result.Conflicts) > 0 {
 			return vaultConflictMsg{

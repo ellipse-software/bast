@@ -153,20 +153,6 @@ func (r *Runner) vaultLogin(args []string) error {
 			return err
 		}
 	}
-	passphrase, err := r.readPassphrase("Vault passphrase (never sent to Bast servers)")
-	if err != nil {
-		return err
-	}
-	if passphrase == "" {
-		return fail("passphrase_required", "vault passphrase is required")
-	}
-	confirm, err := r.readPassphrase("Confirm vault passphrase")
-	if err != nil {
-		return err
-	}
-	if passphrase != confirm {
-		return fail("passphrase_mismatch", "passphrases did not match")
-	}
 	session := vault.Session{
 		Email:    verified.Email,
 		Token:    verified.Token,
@@ -177,35 +163,52 @@ func (r *Runner) vaultLogin(args []string) error {
 	if session.Email == "" {
 		session.Email = email
 	}
+	passphrase, err := r.readLoginPassphrase(session, false)
+	if err != nil {
+		return err
+	}
 	return r.vaultLink(session, passphrase, *mode)
+}
+
+func (r *Runner) readLoginPassphrase(session vault.Session, directory bool) (string, error) {
+	client := vault.ClientForLogin(session)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	existing, err := vault.RemoteHasVault(ctx, client)
+	cancel()
+	if err != nil {
+		return "", err
+	}
+	prompt := vault.LoginPrompt{Existing: existing, Directory: directory}
+	passphrase, err := r.readPassphrase(prompt.CLIPrompt())
+	if err != nil {
+		return "", err
+	}
+	if passphrase == "" {
+		return "", fail("passphrase_required", "vault passphrase is required")
+	}
+	if prompt.Existing {
+		return passphrase, nil
+	}
+	confirm, err := r.readPassphrase(prompt.ConfirmCLI())
+	if err != nil {
+		return "", err
+	}
+	if passphrase != confirm {
+		return "", fail("passphrase_mismatch", "passphrases did not match")
+	}
+	return passphrase, nil
 }
 
 func (r *Runner) vaultLink(session vault.Session, passphrase, mode string) error {
 	if prev, err := vault.LoadSession(r.vaultSessionPath()); err == nil {
 		session = vault.RememberedAPIBase(prev, session)
 	}
-	client := r.vaultClient(session)
-	// The OTP client already chose this base. EffectiveAPIBase would send that
-	// token to BAST_VAULT_API instead when both are set.
-	if session.Backend != "webdav" {
-		if base := vault.NormalizeAPIBase(session.APIBase); base != "" {
-			client.BaseURL = base
-		}
-	}
+	client := vault.ClientForLogin(session)
 	mergeMode := vault.MergeMode(strings.ToLower(strings.TrimSpace(mode)))
 	switch mergeMode {
 	case vault.MergeModeMerge, vault.MergeModeReplaceLocal, vault.MergeModeReplaceRemote:
 	default:
 		return usagef("mode must be merge, replace_local, or replace_remote")
-	}
-
-	// Persist auth before merge/apply/push so a later failure cannot leave
-	// hosts/keys applied while status still says not linked.
-	if err := vault.SaveSession(r.vaultSessionPath(), session); err != nil {
-		return err
-	}
-	if err := vault.SavePassphrase(vault.PassphrasePath(r.Paths.StateFile), passphrase); err != nil {
-		return err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -219,19 +222,31 @@ func (r *Runner) vaultLink(session vault.Session, passphrase, mode string) error
 	if err != nil {
 		return err
 	}
-	var merged vault.Document
-	if len(remoteGet.Ciphertext) == 0 {
-		merged = localDoc
-	} else {
+	merged := localDoc
+	var result vault.MergeResult
+	existing := len(remoteGet.Ciphertext) > 0
+	if existing {
 		remoteDoc, decErr := vault.Decrypt(remoteGet.Ciphertext, passphrase)
 		if decErr != nil {
-			return decErr
+			return fail("passphrase_rejected", vault.PassphraseRejected)
 		}
-		result := vault.Merge(localDoc, remoteDoc, mergeMode)
+		result = vault.Merge(localDoc, remoteDoc, mergeMode)
+		merged = result.Document
+	}
+
+	// Persist auth before apply/push so a later failure cannot leave hosts or
+	// keys applied while status still says not linked. A rejected passphrase
+	// is not stored, and neither is a session for a vault it did not open.
+	if err := vault.SaveSession(r.vaultSessionPath(), session); err != nil {
+		return err
+	}
+	if err := vault.SavePassphrase(vault.PassphrasePath(r.Paths.StateFile), passphrase); err != nil {
+		return err
+	}
+	if existing {
 		if len(result.Conflicts) > 0 && mergeMode == vault.MergeModeMerge {
 			return fail("vault_conflict", fmt.Sprintf("vault has %d conflicts; resolve with --mode replace_local or replace_remote", len(result.Conflicts)))
 		}
-		merged = result.Document
 		if !r.JSON {
 			fmt.Fprintf(r.Out, "Linked · local %d hosts / %d keys · remote %d hosts / %d keys · conflicts %d\n",
 				result.Summary.LocalHosts, result.Summary.LocalKeys, result.Summary.RemoteHosts, result.Summary.RemoteKeys, result.Summary.Conflicts)

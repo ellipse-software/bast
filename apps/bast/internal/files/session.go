@@ -145,3 +145,17 @@ func (s *Session) Home() (string, error) {
 	}
 	return CleanRemote(wd)
 }
+
+// ResumeDir returns restore when it is still a directory on this session,
+// otherwise the session home. fellBack is true when restore could not be used.
+// A transport failure while checking the directory is returned.
+func (s *Session) ResumeDir(restore string) (dir string, fellBack bool, err error) {
+	home, err := s.Home()
+	if err != nil {
+		return "", false, err
+	}
+	if s.client == nil {
+		return home, strings.TrimSpace(restore) != "", nil
+	}
+	return resumeRemoteDir(home, restore, s.client.Stat)
+}

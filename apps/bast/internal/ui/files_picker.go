@@ -71,7 +71,7 @@ func (m *App) openFilesPickerRow(toggleHeader bool) (tea.Model, tea.Cmd) {
 		_, cmd := m.applyGroupCollapsed(row.row.group, !collapsed, m.filesPickerQuery(pane))
 		return m, cmd
 	}
-	return m, m.connectFilesHost(m.files.focus, row.row.host)
+	return m, m.connectFilesHost(m.files.focus, row.row.host, "")
 }
 
 func (m *App) filesPickerLeft() (tea.Model, tea.Cmd) {

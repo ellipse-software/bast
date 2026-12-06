@@ -630,22 +630,27 @@ func (m *App) submitForm() (tea.Model, tea.Cmd) {
 		m.beginVaultBusy("Verifying code…")
 		return m, cmd
 	case "vault_webdav":
-		session, pass, err := m.webDAVSubmission()
+		session, err := m.webDAVCredentials()
 		if err != nil {
-			m.form.validationError = err.Error()
+			if m.form != nil {
+				m.form.validationError = err.Error()
+			}
 			return m, nil
 		}
 		m.form = nil
-		m.beginVaultBusy("Checking and linking WebDAV…")
-		return m, m.linkVaultWebDAV(session, pass)
+		m.beginVaultBusy("Checking vault…")
+		return m, m.probeVaultCmd(session)
 	case "vault_passphrase":
-		cmd := m.submitVaultPassphrase()
-		if m.form != nil && m.form.validationError != "" {
+		session, pass, existing, err := m.passphraseSubmission()
+		if err != nil {
+			if m.form != nil {
+				m.form.validationError = err.Error()
+			}
 			return m, nil
 		}
 		m.form = nil
 		m.beginVaultBusy("Linking vault…")
-		return m, cmd
+		return m, m.linkVaultPassphrase(session, pass, existing)
 	case "vault_unlock":
 		cmd := m.submitVaultUnlock()
 		if m.form != nil && m.form.validationError != "" {

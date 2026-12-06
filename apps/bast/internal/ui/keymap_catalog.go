@@ -121,11 +121,12 @@ func buildCatalog() []Binding {
 		bind(ActionFilesSwap, []string{"w"}, ScopeFiles, "Swap panes", "swap").nav(),
 		bind(ActionFilesLocal, []string{"L"}, ScopeFiles, "Local pane", "local").nav(),
 		bind(ActionFilesRemote, []string{"R"}, ScopeFiles, "Remote pane", "remote").nav(),
-		bind(ActionFilesParent, []string{"h", "backspace", "ctrl+h", "left"}, ScopeFiles, "Parent", "").nav().hintOf(filesParentLabel),
-		bind(ActionFilesOpenDir, []string{"l", "right"}, ScopeFiles, "Enter", "enter").nav(),
-		bind(ActionFilesEnter, []string{"enter"}, ScopeFiles, "Enter", "").hintOf(filesEnterLabel),
+		bind(ActionFilesParent, []string{"h", "backspace", "ctrl+h", "left"}, ScopeFiles, "Parent", "").nav().hintOf(filesParentLabel).available(filesPaneUsable),
+		bind(ActionFilesOpenDir, []string{"l", "right"}, ScopeFiles, "Enter", "enter").nav().available(filesPaneUsable),
+		bind(ActionFilesEnter, []string{"enter"}, ScopeFiles, "Enter", "").hintOf(filesEnterLabel).available(filesPaneUsable),
+		bind(ActionFilesReconnect, []string{"r", "enter"}, ScopeFiles, "Reconnect", "reconnect").available(filesCanReconnect),
 		bind(ActionFilesJump, []string{"f"}, ScopeFiles, "Jump", "jump").available(filesCanJump),
-		bind(ActionFilesPath, []string{"ctrl+f"}, ScopeFiles, "Path", "").hintOf(filesPathLabel),
+		bind(ActionFilesPath, []string{"ctrl+f"}, ScopeFiles, "Path", "").hintOf(filesPathLabel).available(filesPaneUsable),
 		bind(ActionFilesMark, []string{"space"}, ScopeFiles, "Mark", "").chord("␣").hintOf(filesMarkLabel).available(filesMarkAvailable),
 		bind(ActionFilesRange, []string{"v"}, ScopeFiles, "Range", "range").available(filesBrowsingDir),
 		bind(ActionFilesCopy, []string{"c"}, ScopeFiles, "Copy", "copy").available(filesHasPaths),
@@ -393,7 +394,17 @@ func filesReadyPane(m *App) *filesPane {
 }
 
 func filesBrowsingDir(m *App) bool {
-	return !filesReadyPane(m).pickingHost()
+	pane := filesReadyPane(m)
+	return !pane.pickingHost() && !pane.disconnected
+}
+
+func filesPaneUsable(m *App) bool {
+	return !filesReadyPane(m).disconnected
+}
+
+func filesCanReconnect(m *App) bool {
+	pane := filesReadyPane(m)
+	return pane.disconnected && pane.alias != ""
 }
 
 func filesHasSelection(m *App) bool {

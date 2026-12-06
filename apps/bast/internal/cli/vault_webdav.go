@@ -11,7 +11,7 @@ import (
 
 func (r *Runner) vaultLoginWebDAV(directory, username, mode string) error {
 	if r.NoInput || !r.interactive() {
-		return fail("interactive_required", "WebDAV login requires an interactive terminal for the vault encryption passphrase")
+		return fail("interactive_required", "WebDAV login requires an interactive terminal for the vault passphrase")
 	}
 	switch vault.MergeMode(strings.ToLower(strings.TrimSpace(mode))) {
 	case vault.MergeModeMerge, vault.MergeModeReplaceLocal, vault.MergeModeReplaceRemote:
@@ -44,16 +44,9 @@ func (r *Runner) vaultLoginWebDAV(directory, username, mode string) error {
 	if err := client.CheckWebDAV(ctx); err != nil {
 		return err
 	}
-	passphrase, err := r.readPassphrase("Vault encryption passphrase (never sent to WebDAV)")
+	passphrase, err := r.readLoginPassphrase(session, true)
 	if err != nil {
 		return err
-	}
-	confirm, err := r.readPassphrase("Confirm vault encryption passphrase")
-	if err != nil {
-		return err
-	}
-	if passphrase == "" || passphrase != confirm {
-		return fail("passphrase_mismatch", "passphrases did not match or were empty")
 	}
 	return r.vaultLink(session, passphrase, mode)
 }

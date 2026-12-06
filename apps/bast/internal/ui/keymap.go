@@ -109,6 +109,7 @@ const (
 	ActionFilesShell
 	ActionFilesHidden
 	ActionFilesDisconnect
+	ActionFilesReconnect
 	ActionFilesEscape
 )
 

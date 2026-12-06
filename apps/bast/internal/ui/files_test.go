@@ -839,6 +839,114 @@ func TestFilesConnectErrorNotice(t *testing.T) {
 	}
 }
 
+func TestFilesReconnectSamePath(t *testing.T) {
+	m := testApp(t)
+	m.section = filesSection
+	_ = m.enterFilesSection()
+	pane := &m.files.panes[0]
+	pane.kind = filesPaneRemote
+	pane.alias = "alpha"
+	pane.cwd = "/var/www"
+	pane.session = &files.Session{}
+	pane.listGen = 1
+	pane.entries = []files.Entry{{Name: "index.html", Path: "/var/www/index.html"}}
+
+	m.Update(filesListMsg{pane: 0, cwd: "/var/www", gen: 1, err: fmt.Errorf("connection lost")})
+	if !pane.disconnected || pane.session != nil {
+		t.Fatalf("disconnected=%v session=%v", pane.disconnected, pane.session != nil)
+	}
+	if pane.alias != "alpha" || pane.cwd != "/var/www" {
+		t.Fatalf("kept alias=%q cwd=%q", pane.alias, pane.cwd)
+	}
+	if pane.err != filesLostHint {
+		t.Fatalf("err = %q", pane.err)
+	}
+	if pane.pickingHost() {
+		t.Fatal("a dropped connection should stay on the directory, not the host picker")
+	}
+	if b, ok := m.matchBinding("r"); !ok || b.ID != ActionFilesReconnect {
+		t.Fatalf("r = %+v ok=%v", b, ok)
+	}
+	if b, ok := m.matchBinding("enter"); !ok || b.ID != ActionFilesReconnect {
+		t.Fatalf("enter = %+v ok=%v", b, ok)
+	}
+	if b, ok := m.matchBinding("left"); ok && b.ID == ActionFilesParent {
+		t.Fatal("left should not leave the saved directory")
+	}
+
+	_, cmd := m.dispatch(ActionFilesReconnect)
+	if cmd == nil {
+		t.Fatal("expected reconnect command")
+	}
+	if !pane.connecting || pane.disconnected {
+		t.Fatalf("connecting=%v disconnected=%v", pane.connecting, pane.disconnected)
+	}
+	if pane.reconnectPath != "/var/www" || pane.alias != "alpha" {
+		t.Fatalf("reconnect alias=%q path=%q", pane.alias, pane.reconnectPath)
+	}
+
+	m.Update(filesConnectMsg{pane: 0, gen: pane.connectGen, alias: "alpha", err: fmt.Errorf("connection refused")})
+	if !pane.disconnected || pane.connecting || pane.cwd != "/var/www" || pane.alias != "alpha" {
+		t.Fatalf("failed reconnect disc=%v connecting=%v alias=%q cwd=%q", pane.disconnected, pane.connecting, pane.alias, pane.cwd)
+	}
+	if !strings.Contains(m.status, "Connect failed") && !strings.Contains(m.status, "connection refused") {
+		t.Fatalf("status = %q", m.status)
+	}
+
+	pane.connecting = true
+	pane.disconnected = false
+	pane.reconnectPath = "/var/www"
+	pane.connectGen = 7
+	m.updateFilesKeys("esc")
+	if pane.connecting || !pane.disconnected || pane.cwd != "/var/www" || pane.alias != "alpha" {
+		t.Fatalf("cancel disc=%v connecting=%v alias=%q cwd=%q", pane.disconnected, pane.connecting, pane.alias, pane.cwd)
+	}
+
+	_, cmd = m.dispatch(ActionFilesReconnect)
+	if cmd == nil || pane.reconnectPath != "/var/www" {
+		t.Fatalf("second reconnect path=%q cmd=%v", pane.reconnectPath, cmd != nil)
+	}
+	m.Update(filesConnectMsg{pane: 0, gen: pane.connectGen, alias: "alpha", cwd: "/home/dev", fellBack: true, session: &files.Session{}})
+	if pane.disconnected || pane.reconnectPath != "" || pane.cwd != "/home/dev" {
+		t.Fatalf("fallback disc=%v path=%q cwd=%q", pane.disconnected, pane.reconnectPath, pane.cwd)
+	}
+	if m.status != "alpha · path missing" {
+		t.Fatalf("status = %q", m.status)
+	}
+}
+
+func TestFilesRemoteErrorKeepsSession(t *testing.T) {
+	m := testApp(t)
+	_ = m.enterFilesSection()
+	pane := &m.files.panes[0]
+	pane.kind = filesPaneRemote
+	pane.alias = "alpha"
+	pane.cwd = "/var/www"
+	pane.session = &files.Session{}
+	pane.listGen = 2
+	m.Update(filesListMsg{pane: 0, cwd: "/var/www", gen: 2, err: fmt.Errorf("permission denied")})
+	if pane.disconnected || pane.session == nil || pane.cwd != "/var/www" {
+		t.Fatalf("disc=%v session=%v cwd=%q err=%q", pane.disconnected, pane.session != nil, pane.cwd, pane.err)
+	}
+	if b, ok := m.matchBinding("r"); ok && b.ID == ActionFilesReconnect {
+		t.Fatal("r should not reconnect after a path error")
+	}
+}
+
+func TestFilesRenameBindingUnchanged(t *testing.T) {
+	m := testApp(t)
+	m.section = filesSection
+	dir := t.TempDir()
+	_ = m.enterFilesSection()
+	applyFilesList(m, 0, dir, []files.Entry{{Name: "a.txt", Path: dir + "/a.txt"}})
+	if b, ok := m.matchBinding("r"); !ok || b.ID != ActionFilesRename {
+		t.Fatalf("r = %+v ok=%v", b, ok)
+	}
+	if b, ok := m.matchBinding("enter"); !ok || b.ID != ActionFilesEnter {
+		t.Fatalf("enter = %+v ok=%v", b, ok)
+	}
+}
+
 func applyFilesPreview(t *testing.T, m *App) {
 	t.Helper()
 	_, cmd := m.openFilesPreview()
@@ -1286,7 +1394,9 @@ func TestVaultPushIgnoresStaleOpGen(t *testing.T) {
 
 func TestVaultPassphraseCopyOmitsModeHint(t *testing.T) {
 	m := testApp(t)
-	m.openVaultPassphraseForm("you@example.com", "tok", "uid", "dev", "https://example", true)
+	m.openVaultPassphraseForm(vault.Session{
+		Email: "you@example.com", Token: "tok", UserID: "uid", DeviceID: "dev", APIBase: "https://example",
+	}, true)
 	if m.form == nil {
 		t.Fatal("expected passphrase form")
 	}

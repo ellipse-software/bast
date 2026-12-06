@@ -314,6 +314,9 @@ func (m *App) dispatch(id Action) (tea.Model, tea.Cmd) {
 	case ActionFilesDisconnect:
 		m.initFilesState()
 		return m, m.returnFilesPaneToPicker(m.files.focus)
+	case ActionFilesReconnect:
+		m.initFilesState()
+		return m, m.reconnectFilesPane(m.files.focus)
 	case ActionFilesEscape:
 		return m.actionFilesEscape()
 	default:
