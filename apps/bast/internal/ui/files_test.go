@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -814,7 +815,7 @@ func TestFilesTransferProgressHint(t *testing.T) {
 	_ = m.enterFilesSection()
 	m.files.transfer = filesTransfer{active: true, move: false, preparing: true}
 	hint := m.filesActivity()
-	if !strings.Contains(hint, "preparing") {
+	if !strings.Contains(hint, "preparing") || !strings.Contains(hint, "x cancel") {
 		t.Fatalf("preparing hint = %q", hint)
 	}
 	m.files.transfer.preparing = false
@@ -823,8 +824,90 @@ func TestFilesTransferProgressHint(t *testing.T) {
 	m.files.transfer.total = 5
 	m.files.transfer.bytes = 1536
 	hint = m.filesActivity()
-	if !strings.Contains(hint, "big.bin") || !strings.Contains(hint, "2/5") || !strings.Contains(hint, "1.5 KB") {
+	if !strings.Contains(hint, "big.bin") || !strings.Contains(hint, "2/5") || !strings.Contains(hint, "1.5 KB") || !strings.Contains(hint, "x cancel") {
 		t.Fatalf("progress hint = %q", hint)
+	}
+	if strings.Contains(hint, "%") {
+		t.Fatalf("percent shown before the walk finished: %q", hint)
+	}
+	m.files.transfer.walkDone = true
+	m.files.transfer.bytesFound = 3072
+	m.files.transfer.queue = []filesTransferJob{{}}
+	m.files.transfer.samples = []transferSample{
+		{at: time.Now().Add(-time.Second), bytes: 0},
+		{at: time.Now(), bytes: 1536},
+	}
+	hint = m.filesActivity()
+	if !strings.Contains(hint, "50%") || !strings.Contains(hint, "▰") || !strings.Contains(hint, "· +1") || !strings.Contains(hint, "1.5 KB/s") {
+		t.Fatalf("walked hint = %q", hint)
+	}
+}
+
+func TestFilesTransferKeepsBrowsing(t *testing.T) {
+	m := testApp(t)
+	_ = m.enterFilesSection()
+	dir := t.TempDir()
+	other := t.TempDir()
+	applyFilesList(m, 0, dir, []files.Entry{
+		{Name: "a.txt", Path: filepath.Join(dir, "a.txt")},
+		{Name: "b.txt", Path: filepath.Join(dir, "b.txt")},
+	})
+	applyFilesList(m, 1, other, nil)
+	m.files.focus = 0
+	cancelled := false
+	m.files.transfer.active = true
+	m.files.transfer.gen = 7
+	m.files.transfer.cancel = func() { cancelled = true }
+	if m.filesOverlay() {
+		t.Fatal("a transfer should not freeze the panes")
+	}
+	if b, ok := m.matchBinding("l"); !ok || b.ID != ActionFilesOpenDir {
+		t.Fatalf("l = %+v ok=%v", b, ok)
+	}
+	if b, ok := m.matchBinding("j"); !ok || b.ID != ActionMoveDown {
+		t.Fatalf("j = %+v ok=%v", b, ok)
+	}
+	m.updateKeys(press("j"))
+	if m.files.panes[0].cursor != 1 {
+		t.Fatalf("cursor = %d, want 1", m.files.panes[0].cursor)
+	}
+	if b, ok := m.matchBinding("esc"); !ok || b.ID != ActionFilesEscape {
+		t.Fatalf("esc = %+v ok=%v", b, ok)
+	}
+	m.files.panes[0].marked[filepath.Join(dir, "a.txt")] = struct{}{}
+	m.updateKeys(press("esc"))
+	if len(m.files.panes[0].marked) != 0 {
+		t.Fatal("esc should clear marks")
+	}
+	if cancelled {
+		t.Fatal("esc cancelled the transfer")
+	}
+	if m.section != filesSection {
+		t.Fatal("esc left Files while a selection was cleared")
+	}
+	m.updateKeys(press("c"))
+	if m.files.transfer.gen != 7 {
+		t.Fatalf("gen = %d, want the running job to stay", m.files.transfer.gen)
+	}
+	if len(m.files.transfer.queue) != 1 {
+		t.Fatalf("queue = %d, want 1", len(m.files.transfer.queue))
+	}
+	if cancelled {
+		t.Fatal("queueing cancelled the running job")
+	}
+	if b, ok := m.matchBinding("x"); !ok || b.ID != ActionFilesCancelTransfer {
+		t.Fatalf("x = %+v ok=%v", b, ok)
+	}
+	m.updateKeys(press("x"))
+	if !cancelled {
+		t.Fatal("x did not cancel")
+	}
+	if len(m.files.transfer.queue) != 1 {
+		t.Fatal("x dropped the queue")
+	}
+	m.updateKeys(press("X"))
+	if len(m.files.transfer.queue) != 0 || !m.files.transfer.dropQueue {
+		t.Fatalf("queue=%d drop=%v", len(m.files.transfer.queue), m.files.transfer.dropQueue)
 	}
 }
 

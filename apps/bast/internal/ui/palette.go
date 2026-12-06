@@ -327,8 +327,6 @@ func (m *App) filesModePaletteItems() []paletteItem {
 			items = append(items, paletteItem{keys: []string{"p"}, label: "permissions", group: groupSelection})
 		}
 		return items
-	case m.files.transfer.active:
-		return []paletteItem{{keys: []string{"esc", "x"}, chord: "esc", label: "cancel", group: groupSelection}}
 	case m.filesFocusedPane().connecting:
 		return []paletteItem{{keys: []string{"esc", "x"}, chord: "esc", label: "cancel", group: groupSelection}}
 	case m.files.jump.active:

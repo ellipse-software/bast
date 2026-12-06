@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
@@ -49,6 +50,21 @@ type filesPane struct {
 	hostSearch    string
 }
 
+type filesTransferJob struct {
+	move    bool
+	sources []string
+	dest    string
+	src     files.Endpoint
+	dst     files.Endpoint
+	srcPane int
+	dstPane int
+}
+
+type transferSample struct {
+	at    time.Time
+	bytes int64
+}
+
 type filesTransfer struct {
 	cancel     context.CancelFunc
 	active     bool
@@ -59,7 +75,20 @@ type filesTransfer struct {
 	done       int
 	total      int
 	bytes      int64
+	bytesFound int64
+	fileSize   int64
+	fileDone   int64
+	failures   int
+	walkDone   bool
 	progressCh chan files.Progress
+	queue      []filesTransferJob
+	dropQueue  bool
+	srcPane    int
+	dstPane    int
+	srcSession *files.Session
+	dstSession *files.Session
+	samples    []transferSample
+	lastSample time.Time
 }
 
 type filesTransferProgressMsg struct {
@@ -104,9 +133,10 @@ type filesConnectMsg struct {
 }
 
 type filesTransferDoneMsg struct {
-	err  error
-	move bool
-	gen  uint64
+	err     error
+	move    bool
+	gen     uint64
+	dstPane int
 }
 
 type filesOpDoneMsg struct {
@@ -468,16 +498,6 @@ func (m *App) updateFilesKeys(key string) (tea.Model, tea.Cmd) {
 	}
 	if m.files.info {
 		return m.updateFilesInfo(key)
-	}
-	if m.files.transfer.active {
-		switch key {
-		case "esc", "x":
-			if m.files.transfer.cancel != nil {
-				m.files.transfer.cancel()
-			}
-			return m, m.setNotice("Cancelling transfer…")
-		}
-		return m, nil
 	}
 	pane := m.filesFocusedPane()
 	if pane.connecting {
@@ -957,9 +977,6 @@ func (m *App) updateFilesMouse(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		m.closeFilesPreview()
 		return m, nil
 	}
-	if m.files.transfer.active {
-		return m, nil
-	}
 	mouse := msg.Mouse()
 	paneIndex, relY, hit := m.filesPaneAt(mouse.X, mouse.Y)
 	if !hit {
@@ -1073,24 +1090,144 @@ func (m *App) filesActivity() string {
 
 func (m *App) filesTransferActivity() string {
 	t := m.files.transfer
-	action := "copying"
+	verb := "copy"
 	if t.move {
-		action = "moving"
+		verb = "move"
 	}
-	if t.preparing && t.total == 0 {
-		return action + "… preparing · esc"
+	if t.preparing && t.total == 0 && t.bytes == 0 && t.name == "" {
+		return verb + "… preparing · x cancel"
 	}
-	parts := []string{action}
-	if t.name != "" {
-		parts = append(parts, truncate(t.name, 18))
+	var b strings.Builder
+	b.WriteString(verb)
+	if pct, ok := t.percent(); ok {
+		b.WriteByte(' ')
+		b.WriteString(transferBar(pct))
+		fmt.Fprintf(&b, " %d%%", pct)
 	}
 	if t.total > 0 {
-		parts = append(parts, fmt.Sprintf("%d/%d", t.done, t.total))
+		fmt.Fprintf(&b, " · %d/%d", t.done, t.total)
 	}
 	if t.bytes > 0 {
-		parts = append(parts, formatByteCount(t.bytes))
+		b.WriteString(" · ")
+		b.WriteString(formatByteCount(t.bytes))
 	}
-	return strings.Join(parts, " · ")
+	if rate := t.bytesPerSecond(); rate > 0 {
+		b.WriteString(" · ")
+		b.WriteString(formatByteCount(rate))
+		b.WriteString("/s")
+	}
+	if eta, ok := t.eta(); ok {
+		b.WriteString(" · ")
+		b.WriteString(formatTransferETA(eta))
+	}
+	if t.name != "" {
+		b.WriteString(" · ")
+		b.WriteString(truncate(t.name, 18))
+	}
+	if n := len(t.queue); n > 0 {
+		fmt.Fprintf(&b, " · +%d", n)
+	}
+	b.WriteString(" · x cancel")
+	return b.String()
+}
+
+func (t *filesTransfer) noteSample(now time.Time, n int64) {
+	if len(t.samples) > 0 && !t.lastSample.IsZero() && now.Sub(t.lastSample) < 200*time.Millisecond {
+		t.samples[len(t.samples)-1].bytes = n
+		return
+	}
+	t.samples = append(t.samples, transferSample{at: now, bytes: n})
+	t.lastSample = now
+	cutoff := now.Add(-5 * time.Second)
+	drop := 0
+	for drop+1 < len(t.samples) && t.samples[drop+1].at.Before(cutoff) {
+		drop++
+	}
+	if drop > 0 {
+		t.samples = append([]transferSample(nil), t.samples[drop:]...)
+	}
+}
+
+func (t filesTransfer) bytesPerSecond() int64 {
+	if len(t.samples) < 2 {
+		return 0
+	}
+	first := t.samples[0]
+	last := t.samples[len(t.samples)-1]
+	dt := last.at.Sub(first.at).Seconds()
+	if dt <= 0 {
+		return 0
+	}
+	delta := last.bytes - first.bytes
+	if delta <= 0 {
+		return 0
+	}
+	return int64(float64(delta) / dt)
+}
+
+func (t filesTransfer) percent() (int, bool) {
+	if !t.walkDone {
+		return 0, false
+	}
+	var pct int
+	switch {
+	case t.bytesFound > 0:
+		pct = int(t.bytes * 100 / t.bytesFound)
+	case t.total > 0:
+		pct = t.done * 100 / t.total
+	default:
+		return 0, false
+	}
+	if pct < 0 {
+		pct = 0
+	}
+	if pct > 100 {
+		pct = 100
+	}
+	return pct, true
+}
+
+func (t filesTransfer) eta() (time.Duration, bool) {
+	if !t.walkDone || t.bytesFound <= t.bytes {
+		return 0, false
+	}
+	rate := t.bytesPerSecond()
+	if rate <= 0 {
+		return 0, false
+	}
+	remain := t.bytesFound - t.bytes
+	return time.Duration(float64(remain) / float64(rate) * float64(time.Second)), true
+}
+
+func transferBar(pct int) string {
+	const width = 8
+	filled := pct * width / 100
+	if filled < 0 {
+		filled = 0
+	}
+	if filled > width {
+		filled = width
+	}
+	return strings.Repeat("▰", filled) + strings.Repeat("▱", width-filled)
+}
+
+func formatTransferETA(d time.Duration) string {
+	if d < time.Second {
+		return "<1s"
+	}
+	seconds := int(d.Round(time.Second) / time.Second)
+	if seconds < 60 {
+		return fmt.Sprintf("%ds", seconds)
+	}
+	if seconds < 3600 {
+		return fmt.Sprintf("%dm", seconds/60)
+	}
+	hours := seconds / 3600
+	minutes := (seconds % 3600) / 60
+	if minutes == 0 {
+		return fmt.Sprintf("%dh", hours)
+	}
+	return fmt.Sprintf("%dh%dm", hours, minutes)
 }
 
 func formatByteCount(n int64) string {

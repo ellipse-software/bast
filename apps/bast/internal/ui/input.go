@@ -376,7 +376,7 @@ func (m *App) updateKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.section == filesSection {
 		m.initFilesState()
 		pane := m.filesFocusedPane()
-		if pane.pathEdit && !m.files.transfer.active && !pane.connecting && !m.files.jump.active {
+		if pane.pathEdit && !pane.connecting && !m.files.jump.active {
 			return m.updateFilesPathInputMsg(pane, msg)
 		}
 		if m.filesOverlay() {

@@ -101,6 +101,8 @@ const (
 	ActionFilesRange
 	ActionFilesCopy
 	ActionFilesMove
+	ActionFilesCancelTransfer
+	ActionFilesClearTransfers
 	ActionFilesMkdir
 	ActionFilesRename
 	ActionFilesDelete

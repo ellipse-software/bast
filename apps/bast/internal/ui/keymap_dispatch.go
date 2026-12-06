@@ -285,6 +285,12 @@ func (m *App) dispatch(id Action) (tea.Model, tea.Cmd) {
 	case ActionFilesMove:
 		m.initFilesState()
 		return m.startFilesTransfer(true)
+	case ActionFilesCancelTransfer:
+		m.initFilesState()
+		return m.cancelFilesTransfer()
+	case ActionFilesClearTransfers:
+		m.initFilesState()
+		return m.clearFilesTransfers()
 	case ActionFilesMkdir:
 		m.initFilesState()
 		return m.openFilesMkdirForm()
@@ -709,7 +715,7 @@ func (m *App) filesOverlay() bool {
 		return false
 	}
 	m.initFilesState()
-	if m.files.chmod.active || m.files.info || m.files.preview.active || m.files.transfer.active || m.files.jump.active {
+	if m.files.chmod.active || m.files.info || m.files.preview.active || m.files.jump.active {
 		return true
 	}
 	pane := m.filesFocusedPane()

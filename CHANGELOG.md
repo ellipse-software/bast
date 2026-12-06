@@ -7,6 +7,7 @@ User-facing changes to Bast (CLI, installers, and behaviour). Website-only chang
 ### Added
 
 - Files: when an SFTP connection drops, the pane keeps its directory. `r` or Enter reconnects there. If that directory is gone, the pane opens the home directory.
+- Files: copies run in the background, up to 4 files at once. `c` and `m` queue. `x` cancels the running job and `X` clears the queue. Browsing keeps working. A file that fails is retried and does not abort the folder.
 - Vault login checks the account or WebDAV directory before the passphrase prompt. An existing vault asks for that passphrase. A new vault asks you to choose one and confirm it.
 
 ## v0.12.1 - 2026-11-22

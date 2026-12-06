@@ -131,6 +131,8 @@ func buildCatalog() []Binding {
 		bind(ActionFilesRange, []string{"v"}, ScopeFiles, "Range", "range").available(filesBrowsingDir),
 		bind(ActionFilesCopy, []string{"c"}, ScopeFiles, "Copy", "copy").available(filesHasPaths),
 		bind(ActionFilesMove, []string{"m"}, ScopeFiles, "Move", "move").available(filesHasPaths),
+		bind(ActionFilesCancelTransfer, []string{"x"}, ScopeFiles, "Cancel transfer", "cancel").available(filesTransferActive),
+		bind(ActionFilesClearTransfers, []string{"X"}, ScopeFiles, "Clear transfers", "clear").available(filesTransferActive),
 		bind(ActionFilesDelete, []string{"d"}, ScopeFiles, "Delete", "delete").available(filesHasPaths),
 		bind(ActionFilesMkdir, []string{"a"}, ScopeFiles, "New directory", "directory").available(filesBrowsingDir),
 		bind(ActionFilesRename, []string{"r"}, ScopeFiles, "Rename", "rename").available(filesHasSelection),
@@ -419,6 +421,11 @@ func filesHasSelection(m *App) bool {
 func filesHasPaths(m *App) bool {
 	pane := filesReadyPane(m)
 	return !pane.pickingHost() && len(pane.selectedPaths()) > 0
+}
+
+func filesTransferActive(m *App) bool {
+	m.initFilesState()
+	return m.files.transfer.active || len(m.files.transfer.queue) > 0
 }
 
 func filesCanJump(m *App) bool {

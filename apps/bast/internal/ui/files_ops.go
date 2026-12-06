@@ -48,10 +48,6 @@ func (m *App) refreshFilesPane(index int) tea.Cmd {
 	}
 }
 
-func (m *App) refreshAllFilesPanes() tea.Cmd {
-	return tea.Batch(m.refreshFilesPane(0), m.refreshFilesPane(1))
-}
-
 const filesLostHint = "Connection lost · r reconnect"
 
 func filesConnectErrorNotice(err error) string {
@@ -95,6 +91,7 @@ func (m *App) setFilesPaneLocal(index int) tea.Cmd {
 	pane := &m.files.panes[index]
 	saved := pane.cwd
 	wasLocal := pane.kind == filesPaneLocal
+	m.dropFilesTransfersForPane(index)
 	pane.closeSession()
 	pane.kind = filesPaneLocal
 	home, err := os.UserHomeDir()
@@ -116,6 +113,7 @@ func (m *App) setFilesPaneRemote(index int) tea.Cmd {
 	if pane.connected() {
 		return m.setNotice(pane.alias)
 	}
+	m.dropFilesTransfersForPane(index)
 	pane.closeSession()
 	pane.kind = filesPaneRemote
 	pane.hostSearch = ""
@@ -135,6 +133,7 @@ func (m *App) returnFilesPaneToPicker(index int) tea.Cmd {
 
 func (m *App) disconnectFilesPane(index int) tea.Cmd {
 	pane := &m.files.panes[index]
+	m.dropFilesTransfersForPane(index)
 	pane.closeSession()
 	pane.kind = filesPaneRemote
 	pane.hostCursor = 0
@@ -168,6 +167,7 @@ func (m *App) connectFilesHost(index int, host sshconfig.Host, restore string) t
 	}
 	m.initFilesState()
 	pane := &m.files.panes[index]
+	m.dropFilesTransfersForPane(index)
 	pane.closeSession()
 	pane.kind = filesPaneRemote
 	pane.connecting = true
@@ -235,6 +235,7 @@ func (m *App) noteFilesConnectionLost(index int) {
 	if index < 0 || index > 1 {
 		return
 	}
+	m.dropFilesTransfersForPane(index)
 	pane := &m.files.panes[index]
 	if pane.kind != filesPaneRemote {
 		return
@@ -472,38 +473,90 @@ func (m *App) handleFilesTransferDone(msg filesTransferDoneMsg) tea.Cmd {
 	if msg.gen != 0 && msg.gen != m.files.transfer.gen {
 		return nil
 	}
-	m.files.transfer.active = false
-	m.files.transfer.cancel = nil
-	m.files.transfer.progressCh = nil
-	m.files.transfer.preparing = false
-	cmds := []tea.Cmd{m.refreshAllFilesPanes()}
-	if msg.err != nil {
-		if errors.Is(msg.err, context.Canceled) {
-			cmds = append(cmds, m.setNotice("Cancelled"))
-		} else {
-			cmds = append(cmds, m.setNotice(msg.err.Error()))
+	tr := &m.files.transfer
+	drop := tr.dropQueue
+	srcPane := tr.srcPane
+	dstPane := msg.dstPane
+	srcSession := tr.srcSession
+	dstSession := tr.dstSession
+	queue := tr.queue
+	if drop {
+		queue = nil
+	}
+	tr.active = false
+	tr.cancel = nil
+	tr.progressCh = nil
+	tr.preparing = false
+	tr.dropQueue = false
+	tr.walkDone = false
+	tr.samples = nil
+	tr.lastSample = time.Time{}
+	tr.queue = queue
+	if msg.err != nil && files.ConnectionLost(msg.err) {
+		if srcSession != nil {
+			m.noteFilesConnectionLost(srcPane)
 		}
-		return tea.Batch(cmds...)
+		if dstSession != nil && dstPane != srcPane {
+			m.noteFilesConnectionLost(dstPane)
+		}
+		queue = tr.queue
+	}
+	var cmds []tea.Cmd
+	if dstPane >= 0 && dstPane <= 1 {
+		cmds = append(cmds, m.refreshFilesPane(dstPane))
+	}
+	if msg.err == nil {
+		m.files.panes[0].clearMarks()
+		m.files.panes[1].clearMarks()
+	}
+	cmds = append(cmds, m.setNotice(filesTransferNotice(msg.move, msg.err)))
+	if len(queue) > 0 {
+		next := queue[0]
+		tr.queue = append([]filesTransferJob(nil), queue[1:]...)
+		cmds = append(cmds, m.startTransferJob(next))
+	}
+	return tea.Batch(cmds...)
+}
+
+func filesTransferNotice(move bool, err error) string {
+	if err != nil && errors.Is(err, context.Canceled) {
+		return "Cancelled"
 	}
 	action := "Copied"
-	if msg.move {
+	if move {
 		action = "Moved"
 	}
-	m.files.panes[0].clearMarks()
-	m.files.panes[1].clearMarks()
-	cmds = append(cmds, m.setNotice(action))
-	return tea.Batch(cmds...)
+	if err == nil {
+		return action
+	}
+	var failed *files.TransferFailures
+	if errors.As(err, &failed) {
+		n := failed.Count()
+		if n == 1 {
+			return action + " · 1 failed"
+		}
+		return fmt.Sprintf("%s · %d failed", action, n)
+	}
+	return err.Error()
 }
 
 func (m *App) handleFilesTransferProgress(msg filesTransferProgressMsg) tea.Cmd {
 	if !m.files.transfer.active || msg.gen != m.files.transfer.gen {
-		return m.listenFilesTransferProgress()
+		return nil
 	}
-	m.files.transfer.preparing = false
-	m.files.transfer.name = msg.progress.CurrentName
-	m.files.transfer.done = msg.progress.Done
-	m.files.transfer.total = msg.progress.Total
-	m.files.transfer.bytes = msg.progress.Bytes
+	p := msg.progress
+	tr := &m.files.transfer
+	tr.preparing = false
+	tr.name = p.CurrentName
+	tr.done = p.Done
+	tr.total = p.Total
+	tr.bytes = p.Bytes
+	tr.bytesFound = p.BytesFound
+	tr.fileSize = p.FileSize
+	tr.fileDone = p.FileDone
+	tr.failures = p.Failures
+	tr.walkDone = p.WalkDone
+	tr.noteSample(time.Now(), p.Bytes)
 	return m.listenFilesTransferProgress()
 }
 
@@ -555,32 +608,108 @@ func (m *App) startFilesTransfer(move bool) (tea.Model, tea.Cmd) {
 	if dst.kind == filesPaneRemote && dst.session == nil {
 		return m, m.setNotice("Other pane needs a path")
 	}
-	sources := src.selectedPaths()
+	sources := append([]string(nil), src.selectedPaths()...)
 	if len(sources) == 0 {
 		return m, m.setNotice("Nothing selected")
 	}
+	job := filesTransferJob{
+		move:    move,
+		sources: sources,
+		dest:    dst.cwd,
+		src:     m.filesEndpoint(src),
+		dst:     m.filesEndpoint(dst),
+		srcPane: m.files.focus,
+		dstPane: 1 - m.files.focus,
+	}
+	if m.files.transfer.active {
+		m.files.transfer.queue = append(m.files.transfer.queue, job)
+		return m, m.setNotice("Queued")
+	}
+	return m, m.startTransferJob(job)
+}
+
+func (m *App) startTransferJob(job filesTransferJob) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	progressCh := make(chan files.Progress, 1)
 	gen := m.files.transfer.gen + 1
-	m.files.transfer = filesTransfer{
-		cancel:     cancel,
-		active:     true,
-		move:       move,
-		gen:        gen,
-		preparing:  true,
-		progressCh: progressCh,
-	}
-	srcEnd := m.filesEndpoint(src)
-	dstEnd := m.filesEndpoint(dst)
-	dest := dst.cwd
-	return m, tea.Batch(m.listenFilesTransferProgress(), func() tea.Msg {
-		err := files.TransferAny(ctx, srcEnd, dstEnd, sources, dest, move, func(p files.Progress) error {
+	tr := &m.files.transfer
+	tr.cancel = cancel
+	tr.active = true
+	tr.move = job.move
+	tr.gen = gen
+	tr.preparing = true
+	tr.name = ""
+	tr.done = 0
+	tr.total = 0
+	tr.bytes = 0
+	tr.bytesFound = 0
+	tr.fileSize = 0
+	tr.fileDone = 0
+	tr.failures = 0
+	tr.walkDone = false
+	tr.progressCh = progressCh
+	tr.dropQueue = false
+	tr.srcPane = job.srcPane
+	tr.dstPane = job.dstPane
+	tr.srcSession = job.src.Session
+	tr.dstSession = job.dst.Session
+	tr.samples = nil
+	tr.lastSample = time.Time{}
+	return tea.Batch(m.listenFilesTransferProgress(), func() tea.Msg {
+		err := files.TransferAny(ctx, job.src, job.dst, job.sources, job.dest, job.move, func(p files.Progress) error {
 			sendFilesTransferProgress(progressCh, p)
 			return ctx.Err()
 		})
 		close(progressCh)
-		return filesTransferDoneMsg{err: err, move: move, gen: gen}
+		return filesTransferDoneMsg{err: err, move: job.move, gen: gen, dstPane: job.dstPane}
 	})
+}
+
+func (m *App) cancelFilesTransfer() (tea.Model, tea.Cmd) {
+	if m.files.transfer.cancel == nil {
+		return m, nil
+	}
+	m.files.transfer.cancel()
+	return m, m.setNotice("Cancelling transfer…")
+}
+
+func (m *App) clearFilesTransfers() (tea.Model, tea.Cmd) {
+	m.files.transfer.queue = nil
+	if m.files.transfer.cancel == nil {
+		m.files.transfer.dropQueue = false
+		return m, nil
+	}
+	m.files.transfer.dropQueue = true
+	m.files.transfer.cancel()
+	return m, m.setNotice("Cancelling transfer…")
+}
+
+func (m *App) dropFilesTransfersForPane(index int) {
+	if index < 0 || index > 1 {
+		return
+	}
+	session := m.files.panes[index].session
+	drop := func(pane int, sess *files.Session) bool {
+		if pane == index {
+			return true
+		}
+		return session != nil && sess != nil && sess == session
+	}
+	queue := m.files.transfer.queue
+	kept := make([]filesTransferJob, 0, len(queue))
+	for _, job := range queue {
+		if drop(job.srcPane, job.src.Session) || drop(job.dstPane, job.dst.Session) {
+			continue
+		}
+		kept = append(kept, job)
+	}
+	m.files.transfer.queue = kept
+	tr := m.files.transfer
+	if tr.active && (drop(tr.srcPane, tr.srcSession) || drop(tr.dstPane, tr.dstSession)) {
+		if tr.cancel != nil {
+			tr.cancel()
+		}
+	}
 }
 
 func (m *App) handleFilesOpDone(msg filesOpDoneMsg) tea.Cmd {
