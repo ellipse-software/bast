@@ -6,7 +6,7 @@ User-facing changes to Bast (CLI, installers, and behaviour). Website-only chang
 
 ### Changed
 
-- Credits lists the Bast Source License instead of the MIT License.
+- Bast is now licensed under the [Bast Source License](LICENSE) instead of the MIT License. The new license restricts commercial use by Anthropic, PBC and related Excluded Entities. Credits lists the Bast Source License.
 
 ## v0.12.2 - 2026-12-06
 

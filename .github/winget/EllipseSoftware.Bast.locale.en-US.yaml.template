@@ -7,7 +7,7 @@ Publisher: Ellipse Software
 PackageName: Bast
 PackageUrl: https://bast.sh
 License: Bast Source License 1.0
-LicenseUrl: https://github.com/ellipse-software/bast/blob/master/LICENSE
+LicenseUrl: https://github.com/ellipse-software/bast/blob/v{{VERSION}}/LICENSE
 ShortDescription: Terminal-native OpenSSH host picker and key manager
 Tags:
   - openssh

@@ -1,5 +1,6 @@
 import { Code, DocLink } from "@/lib/comparisons/marks";
 import type { ComparisonCaseStudy } from "@/lib/comparisons/types";
+import { bastRepoUrl } from "@/lib/github";
 
 export const securecrtComparison: ComparisonCaseStudy = {
   slug: "securecrt",
@@ -83,9 +84,12 @@ export const securecrtComparison: ComparisonCaseStudy = {
           &quot;browse hosts and SSH quickly.&quot;
         </>,
         <>
-          Bast removes that layer. The Bast Source License means every engineer can
+          Bast removes that layer. The Bast Source License lets engineers
           install the same host picker without a purchasing ticket for core
-          connectivity workflow.
+          connectivity workflow, except Excluded Entities, which are not
+          granted commercial use. See the{" "}
+          <DocLink href={`${bastRepoUrl}/blob/master/LICENSE`}>license</DocLink>{" "}
+          for those exclusions.
         </>,
       ],
     },

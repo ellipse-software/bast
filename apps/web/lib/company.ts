@@ -27,7 +27,7 @@ export const company = {
 } as const;
 
 export const legalUpdated = "20 December 2026";
-export const legalVersion = "2026-08-22";
+export const legalVersion = "2026-12-20";
 
 export const aboutPath = "/about";
 export const contactPath = "/contact";

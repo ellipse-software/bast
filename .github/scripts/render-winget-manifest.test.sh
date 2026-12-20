@@ -36,6 +36,9 @@ assert_line \
 assert_line \
   '# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.12.0.schema.json' \
   "$output_dir/EllipseSoftware.Bast.yaml"
+assert_line \
+  'LicenseUrl: https://github.com/ellipse-software/bast/blob/v0.9.0/LICENSE' \
+  "$output_dir/EllipseSoftware.Bast.locale.en-US.yaml"
 
 for manifest in "$output_dir"/*.yaml; do
   assert_line 'PackageVersion: 0.9.0' "$manifest"
