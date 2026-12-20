@@ -11,7 +11,7 @@ export const securecrtComparison: ComparisonCaseStudy = {
     "Bast vs SecureCRT",
     "SecureCRT alternative",
     "SecureCRT alternative Mac",
-    "SecureCRT open source alternative",
+    "SecureCRT source-available alternative",
     "enterprise SSH client alternative",
     "Bast.sh",
   ],
@@ -23,7 +23,7 @@ export const securecrtComparison: ComparisonCaseStudy = {
   diffRows: [
     {
       topic: "Model",
-      bast: "Open-source terminal TUI + CLI",
+      bast: "Source-available terminal TUI + CLI",
       competitor: "Commercial GUI client with paid licenses",
     },
     {

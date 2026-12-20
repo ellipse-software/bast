@@ -10,7 +10,7 @@ export const termiusComparison: ComparisonCaseStudy = {
   keywords: [
     "Bast vs Termius",
     "Termius alternative",
-    "Termius alternative open source",
+    "Termius alternative source-available",
     "SSH client terminal",
     "OpenSSH host manager",
     "Bast.sh",
