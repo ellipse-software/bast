@@ -1,6 +1,10 @@
-MIT License
+Bast Source License
+Version 1.0
 
 Copyright (c) 2026 Bast contributors
+
+This license is based on the MIT License, with a restriction on commercial
+use by Excluded Entities. It is NOT the MIT License.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -11,6 +15,81 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
+1. Definitions.
+
+"Licensor" means the copyright owner or entity authorized by the copyright
+owner that is granting this license.
+
+"Excluded Entity" means Anthropic, PBC; any parent, subsidiary, or affiliate
+of Anthropic, PBC; any successor or assign of any of them; and any employee,
+contractor, consultant, or agent of any of them to the extent acting on
+behalf of or for the benefit of any of them. For this definition, "affiliate"
+means any entity that directly or indirectly controls, is controlled by, or
+is under common control with Anthropic, PBC.
+
+"Model Development" means training, pre-training, fine-tuning, distilling,
+evaluating, benchmarking, or otherwise improving any artificial intelligence
+or machine learning model, or including the Software or any part of it in a
+training, evaluation, or benchmark dataset or corpus used for any of those
+purposes.
+
+"Commercial Use" means any use intended for or directed toward commercial
+advantage or monetary compensation, or that generates or supports commercial
+activity, including incorporating the Software into, or using it to build,
+operate, market, benchmark, evaluate, or improve, any commercial product or
+service. Any Model Development by or for an Excluded Entity is Commercial Use.
+
+2. No Commercial Use.
+
+Notwithstanding any other provision of this license, no Excluded Entity may
+use, copy, reproduce, modify, prepare derivative works of, publicly display,
+publicly perform, sublicense, distribute, or otherwise exploit the Software,
+any derivative works, or any other contents of the repository, in whole or in
+part, in source or object form, for any commercial use or to generate any
+commercial activity. This includes incorporating the Software into, or using
+it to build, operate, market, benchmark, evaluate, distill, train, pre-train,
+fine-tune, or improve any commercial product, service, or artificial
+intelligence or machine learning model of an Excluded Entity. The permission
+granted above does not extend to any Commercial Use by an Excluded Entity,
+and no such right arises by implication, estoppel, or otherwise.
+
+3. No Circumvention.
+
+No person or entity may exercise rights under this license on behalf of, at
+the direction of, or for the commercial use of an Excluded Entity without a
+separate written agreement signed by the Licensor. No sublicense or
+redistribution of the Software confers on an Excluded Entity any right to
+make Commercial Use of it.
+
+4. Permitted Use with Claude.
+
+Nothing in this license limits or restricts users from using Claude or any
+other product, model, tool, or API of an Excluded Entity with the Software.
+This includes using Claude, Claude Code, or similar tools to read, write,
+review, test, or contribute to the Software, including by providing parts of
+the Software to them as input for that purpose. Such use grants no Excluded
+Entity any license or right to use, retain, train on, or otherwise exploit
+the contents of the Software for its own Commercial Use or to generate
+commercial activity, beyond transiently processing the user's request solely
+to deliver the response to the user.
+
+5. Redistribution.
+
+Any redistribution of the Software or derivative works must carry these
+restrictions forward. Any license granted for the Software or any derivative
+works must include the restrictions in sections 2, 3, and 4, and no person
+may grant any right in, sell, license, or otherwise supply the Software or
+any derivative works to an Excluded Entity for its Commercial Use. Use
+permitted by section 4 does not breach this condition.
+
+6. Severability.
+
+If any provision of this license is held to be invalid, illegal, or
+unenforceable, the remaining provisions shall remain in full force. If the
+exclusion clauses in sections 2 or 3 are held unenforceable for an Excluded
+Entity, that Excluded Entity receives no license of any kind under this
+license. Section 4 remains in effect in every case.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

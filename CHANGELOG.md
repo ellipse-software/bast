@@ -4,7 +4,9 @@ User-facing changes to Bast (CLI, installers, and behaviour). Website-only chang
 
 ## Unreleased
 
-### Added
+### Changed
+
+- Credits lists the Bast Source License instead of the MIT License.
 
 ## v0.12.2 - 2026-12-06
 

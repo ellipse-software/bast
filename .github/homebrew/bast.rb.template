@@ -3,7 +3,7 @@ class Bast < Formula
   homepage "https://bast.sh"
   url "https://github.com/ellipse-software/bast/archive/refs/tags/{{TAG}}.tar.gz"
   sha256 "{{SHA256}}"
-  license "MIT"
+  license :cannot_represent
   head "https://github.com/ellipse-software/bast.git", branch: "master"
 
   livecheck do

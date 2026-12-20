@@ -6,7 +6,7 @@ export const puttyComparison: ComparisonCaseStudy = {
   competitorName: "PuTTY",
   title: "Bast vs PuTTY",
   description:
-    "Bast as a modern PuTTY alternative for macOS, Linux, and Windows 11: native OpenSSH, ~/.ssh/config as source of truth, cloud VM sync, SFTP in the TUI, and free MIT licensing.",
+    "Bast as a modern PuTTY alternative for macOS, Linux, and Windows 11: native OpenSSH, ~/.ssh/config as source of truth, cloud VM sync, SFTP in the TUI, and free Bast Source License terms.",
   keywords: [
     "Bast vs PuTTY",
     "PuTTY alternative",
@@ -58,7 +58,7 @@ export const puttyComparison: ComparisonCaseStudy = {
     },
     {
       topic: "Price",
-      bast: "Free and open source (MIT)",
+      bast: "Free (Bast Source License)",
       competitor: "Free",
     },
   ],

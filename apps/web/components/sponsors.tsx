@@ -112,7 +112,7 @@ export async function Sponsors() {
           Sponsors
         </h2>
         <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">
-          Bast is free and open source. Sponsorships fund development.{" "}
+          Bast is free and source-available. Sponsorships fund development.{" "}
           <SponsorCta />
         </p>
       </div>

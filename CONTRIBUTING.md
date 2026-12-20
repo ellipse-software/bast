@@ -2,6 +2,8 @@
 
 Thanks for helping improve Bast. Keep changes focused, preserve native OpenSSH behavior, and avoid introducing a second configuration format for hosts or keys.
 
+By submitting a contribution, you agree that it is licensed under the [Bast Source License](LICENSE).
+
 Questions and discussion: [discord.gg/bast](https://discord.gg/bast).
 
 ## Development

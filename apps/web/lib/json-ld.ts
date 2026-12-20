@@ -53,7 +53,7 @@ export function softwareApplicationJsonLd() {
     applicationCategory: "DeveloperApplication",
     operatingSystem: "macOS, Linux, Windows 11",
     softwareRequirements: "OpenSSH (ssh, ssh-keygen, ssh-add)",
-    license: "https://opensource.org/licenses/MIT",
+    license: "https://github.com/ellipse-software/bast/blob/master/LICENSE",
     isAccessibleForFree: true,
     downloadUrl: "https://github.com/ellipse-software/bast/releases",
     installUrl: `${siteUrl}/cli`,
