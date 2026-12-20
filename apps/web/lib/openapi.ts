@@ -84,7 +84,7 @@ export const openApiSpec = {
       url: `${siteUrl}/contact`,
     },
     license: {
-      name: "MIT (CLI); hosted API terms apply",
+      name: "Bast Source License 1.0 (CLI); hosted API terms apply",
       url: `${siteUrl}/legal/terms`,
     },
   },

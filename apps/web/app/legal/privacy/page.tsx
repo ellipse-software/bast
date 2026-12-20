@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         </LegalList>
         <p>
           Bast.sh is a product and hosted service of {company.legalName}. The
-          CLI is open source software. Vault, this website, and related APIs are
+          CLI is source-available software. Vault, this website, and related APIs are
           hosted services we operate.
         </p>
       </LegalSection>

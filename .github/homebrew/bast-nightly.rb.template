@@ -4,7 +4,7 @@ class BastNightly < Formula
   url "https://github.com/ellipse-software/bast/archive/{{COMMIT}}.tar.gz"
   version "{{VERSION}}"
   sha256 "{{SHA256}}"
-  license "MIT"
+  license :cannot_represent
 
   depends_on "go" => :build
 

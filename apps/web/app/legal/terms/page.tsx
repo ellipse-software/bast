@@ -48,8 +48,8 @@ export default function TermsPage() {
 
       <LegalSection id="software" title="2. The software">
         <p>
-          The Bast CLI and terminal application are made available under the MIT
-          Licence published in the{" "}
+          The Bast CLI and terminal application are made available under the Bast
+          Source License published in the{" "}
           <a
             className={legalLinkClass}
             href={bastRepoUrl}
@@ -129,7 +129,7 @@ export default function TermsPage() {
         <p>
           Sponsorship payments on bast.sh are voluntary contributions to support
           development. They do not buy extra Vault capacity, an SLA, or a
-          licence beyond the MIT Licence. You can give once or monthly. Monthly
+          licence beyond the Bast Source License. You can give once or monthly. Monthly
           sponsorships renew until you cancel.
         </p>
         <p>
@@ -145,7 +145,7 @@ export default function TermsPage() {
         <p>
           We and our licensors own the Bast.sh name, site, documentation, and
           hosted service (other than your vault contents and materials you
-          submit). The CLI remains available under the MIT Licence.
+          submit). The CLI remains available under the Bast Source License.
         </p>
         <p>
           You retain ownership of data you encrypt into Vault and of content you
@@ -194,7 +194,7 @@ export default function TermsPage() {
 
       <LegalSection id="warranties" title="10. Warranties">
         <p>
-          The software is provided under the MIT Licence “as is”. For hosted
+          The software is provided under the Bast Source License “as is”. For hosted
           Services we will use reasonable skill and care. Except as required by
           law, we do not warrant that the Services will be uninterrupted,
           secure, or error-free, or that vault ciphertext can be recovered

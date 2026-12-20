@@ -280,7 +280,7 @@ export function SiteFooter({
               <span aria-hidden className="text-border">
                 ·
               </span>
-              <span>MIT licensed</span>
+              <span>Bast Source License</span>
             </p>
           </div>
 

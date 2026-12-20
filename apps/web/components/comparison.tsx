@@ -46,7 +46,7 @@ const rows: Row[] = [
   },
   {
     question: "Cost?",
-    bast: "Free and open source (MIT)",
+    bast: "Free (Bast Source License)",
     termius: "Free tier, paid plans for sync and extras",
     putty: "Free",
   },

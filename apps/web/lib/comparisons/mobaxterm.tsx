@@ -6,7 +6,7 @@ export const mobaxtermComparison: ComparisonCaseStudy = {
   competitorName: "MobaXterm",
   title: "Bast vs MobaXterm",
   description:
-    "Bast as a MobaXterm alternative for terminal-native OpenSSH: no Windows toolbox bloat, hosts in ~/.ssh/config, cloud VM sync, SFTP in the TUI, and MIT licensing.",
+    "Bast as a MobaXterm alternative for terminal-native OpenSSH: no Windows toolbox bloat, hosts in ~/.ssh/config, cloud VM sync, SFTP in the TUI, and Bast Source License terms.",
   keywords: [
     "Bast vs MobaXterm",
     "MobaXterm alternative",
@@ -48,7 +48,7 @@ export const mobaxtermComparison: ComparisonCaseStudy = {
     },
     {
       topic: "Licensing",
-      bast: "Free MIT open source",
+      bast: "Free under the Bast Source License",
       competitor: "Free Home edition with limits; Professional is paid",
     },
     {
@@ -98,7 +98,7 @@ export const mobaxtermComparison: ComparisonCaseStudy = {
           license tracking.
         </>,
         <>
-          Bast is MIT-licensed. The host picker, SFTP, cloud import, vault sync
+          Bast is available under the Bast Source License. The host picker, SFTP, cloud import, vault sync
           of Bast-managed state, and JSON CLI are not sitting behind a paid
           edition gate.
         </>,
@@ -164,7 +164,7 @@ export const mobaxtermComparison: ComparisonCaseStudy = {
     },
     {
       q: "Is Bast free like MobaXterm Home?",
-      a: "Bast is free and open source under MIT, without a separate Professional edition for core features.",
+      a: "Bast is free under the Bast Source License, without a separate Professional edition for core features.",
     },
     {
       q: "Can I keep using MobaXterm on Windows and Bast elsewhere?",

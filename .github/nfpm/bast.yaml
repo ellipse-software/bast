@@ -10,7 +10,7 @@ maintainer: ellipse Software <legal@ellipse.software>
 description: Browse SSH hosts, manage keys, and connect from the terminal
 vendor: ellipse Software
 homepage: https://bast.sh
-license: MIT
+license: LicenseRef-Bast-Source-License-1.0
 disable_globbing: true
 contents:
   - src: ${BAST_BIN}

@@ -15,7 +15,7 @@ Browse SSH hosts, open Remote Desktop targets and internal pages, transfer files
 
 [Home](https://bast.sh) · [Docs](https://bast.sh/docs) · [Discord](https://discord.gg/bast) · [Releases](https://github.com/ellipse-software/bast/releases) · [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md)
 
-[![License: MIT](https://img.shields.io/github/license/ellipse-software/bast)](LICENSE)
+[![License: Bast Source License](https://img.shields.io/badge/license-Bast%20Source%20License-blue)](LICENSE)
 [![Go](https://img.shields.io/badge/go-1.26+-00ADD8?logo=go&logoColor=white)](apps/bast/go.mod)
 [![Release](https://img.shields.io/github/v/release/ellipse-software/bast)](https://github.com/ellipse-software/bast/releases)
 [![Tests](https://github.com/ellipse-software/bast/actions/workflows/test.yml/badge.svg)](https://github.com/ellipse-software/bast/actions/workflows/test.yml)
@@ -137,4 +137,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.
 
 ## License
 
-[MIT](LICENSE)
+Bast is available under the [Bast Source License, Version 1.0](LICENSE). This is a custom source-available license based on the MIT License, with a restriction on commercial use by Anthropic, PBC and related parties. It is not the MIT License. Using Claude or other Anthropic products with Bast is not restricted.

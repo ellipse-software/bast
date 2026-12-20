@@ -6,11 +6,11 @@ export const termiusComparison: ComparisonCaseStudy = {
   competitorName: "Termius",
   title: "Bast vs Termius",
   description:
-    "A deep dive into Bast as a Termius alternative: terminal-native OpenSSH, hosts in ~/.ssh/config, free MIT licensing, cloud VM sync, and encrypted vault sync without account lock-in.",
+    "A deep dive into Bast as a Termius alternative: terminal-native OpenSSH, hosts in ~/.ssh/config, free Bast Source License terms, cloud VM sync, and encrypted vault sync without account lock-in.",
   keywords: [
     "Bast vs Termius",
     "Termius alternative",
-    "Termius alternative open source",
+    "Termius alternative source-available",
     "SSH client terminal",
     "OpenSSH host manager",
     "Bast.sh",
@@ -58,7 +58,7 @@ export const termiusComparison: ComparisonCaseStudy = {
     },
     {
       topic: "Price",
-      bast: "Free and open source (MIT)",
+      bast: "Free (Bast Source License)",
       competitor: "Free tier; sync, SFTP extras, and teams are paid",
     },
   ],
@@ -167,7 +167,7 @@ export const termiusComparison: ComparisonCaseStudy = {
       title: "Price, automation, and AI agents",
       paragraphs: [
         <>
-          Bast is free and open source under MIT. There is no paid gate in front
+          Bast is free under the Bast Source License. There is no paid gate in front
           of SFTP, sync of Bast-managed state, cloud import, or the host picker.
           Termius&apos;s free tier is real, but the features teams usually want
           (broader sync, richer SFTP, collaboration) sit on paid plans.
@@ -215,7 +215,7 @@ export const termiusComparison: ComparisonCaseStudy = {
   faqs: [
     {
       q: "Is Bast a Termius alternative?",
-      a: "Yes, for terminal-first workflows. Bast keeps hosts in OpenSSH config, launches system ssh, and stays MIT-licensed.",
+      a: "Yes, for terminal-first workflows. Bast keeps hosts in OpenSSH config, launches system ssh, and stays available under the Bast Source License.",
     },
     {
       q: "Why choose Bast over Termius?",

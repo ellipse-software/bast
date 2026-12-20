@@ -3100,7 +3100,7 @@ func TestCreditsScreenShowsAttributionAndBuildDetails(t *testing.T) {
 		"https://bast.sh",
 		"discord.gg/bast",
 		"github.com/ellipse-software/bast",
-		"MIT License",
+		"Bast Source License",
 		"v1.2.3",
 		"Sponsor",
 	} {

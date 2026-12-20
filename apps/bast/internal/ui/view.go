@@ -1306,7 +1306,7 @@ func (m *App) renderCredits(s styleSet) string {
 		"\n" + row("Website", "https://bast.sh") +
 		"\n" + row("Discord", "discord.gg/bast") +
 		"\n" + row("Repository", "github.com/ellipse-software/bast") +
-		"\n" + row("License", "MIT License") +
+		"\n" + row("License", "Bast Source License") +
 		"\n" + row("Version", version)
 	if m.latestVersion != "" {
 		content += "\n" + row("Update", m.latestVersion+" · "+m.updateSuggestion)

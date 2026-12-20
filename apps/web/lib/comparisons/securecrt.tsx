@@ -1,29 +1,30 @@
 import { Code, DocLink } from "@/lib/comparisons/marks";
 import type { ComparisonCaseStudy } from "@/lib/comparisons/types";
+import { bastRepoUrl } from "@/lib/github";
 
 export const securecrtComparison: ComparisonCaseStudy = {
   slug: "securecrt",
   competitorName: "SecureCRT",
   title: "Bast vs SecureCRT",
   description:
-    "Bast as a SecureCRT alternative for terminal-first teams: free MIT OpenSSH workflows, ~/.ssh/config instead of proprietary sessions, cloud VM sync, and scriptable JSON CLI.",
+    "Bast as a SecureCRT alternative for terminal-first teams: free Bast Source License OpenSSH workflows, ~/.ssh/config instead of proprietary sessions, cloud VM sync, and scriptable JSON CLI.",
   keywords: [
     "Bast vs SecureCRT",
     "SecureCRT alternative",
     "SecureCRT alternative Mac",
-    "SecureCRT open source alternative",
+    "SecureCRT source-available alternative",
     "enterprise SSH client alternative",
     "Bast.sh",
   ],
-  lead: "SecureCRT is the long-running commercial SSH/Telnet client enterprises buy when they want support contracts and a polished GUI session manager. Bast is the open-source, terminal-native answer when OpenSSH config is already the company standard.",
+  lead: "SecureCRT is the long-running commercial SSH/Telnet client enterprises buy when they want support contracts and a polished GUI session manager. Bast is the source-available, terminal-native answer when OpenSSH config is already the company standard.",
   articleHeadline:
-    "Bast vs SecureCRT: an open-source terminal alternative to enterprise GUI SSH",
+    "Bast vs SecureCRT: a source-available terminal alternative to enterprise GUI SSH",
   articleDescription:
     "Why Bast is a better SecureCRT alternative for teams that want native OpenSSH, shared config, and no per-seat client licensing.",
   diffRows: [
     {
       topic: "Model",
-      bast: "Open-source terminal TUI + CLI",
+      bast: "Source-available terminal TUI + CLI",
       competitor: "Commercial GUI client with paid licenses",
     },
     {
@@ -53,7 +54,7 @@ export const securecrtComparison: ComparisonCaseStudy = {
     },
     {
       topic: "Cost",
-      bast: "Free (MIT)",
+      bast: "Free (Bast Source License)",
       competitor: "Per-seat commercial licensing",
     },
   ],
@@ -83,9 +84,12 @@ export const securecrtComparison: ComparisonCaseStudy = {
           &quot;browse hosts and SSH quickly.&quot;
         </>,
         <>
-          Bast removes that layer. MIT licensing means every engineer can
+          Bast removes that layer. The Bast Source License lets engineers
           install the same host picker without a purchasing ticket for core
-          connectivity workflow.
+          connectivity workflow, except Excluded Entities, which are not
+          granted commercial use. See the{" "}
+          <DocLink href={`${bastRepoUrl}/blob/master/LICENSE`}>license</DocLink>{" "}
+          for those exclusions.
         </>,
       ],
     },
@@ -159,7 +163,7 @@ export const securecrtComparison: ComparisonCaseStudy = {
     },
     {
       q: "Does Bast include vendor support like SecureCRT?",
-      a: "Bast is open source. Support is community and docs oriented, not a commercial support contract bundled with seats.",
+      a: "Bast is source-available under the Bast Source License. Support is community and docs oriented, not a commercial support contract bundled with seats.",
     },
     {
       q: "Will Bast replace SecureCRT for every enterprise protocol?",

@@ -13,11 +13,11 @@ import {
 export const aboutPage = {
   title: "About Bast.sh",
   description:
-    "Bast.sh is the native SSH picker and key manager from ellipse Software. OpenSSH stays the source of truth; the CLI is MIT licensed.",
+    "Bast.sh is the native SSH picker and key manager from ellipse Software. OpenSSH stays the source of truth; the CLI is available under the Bast Source License.",
   paragraphs: [
     `Bast.sh is a terminal application for browsing SSH hosts, managing OpenSSH keys, transferring files over SFTP, importing cloud VMs, and connecting with the ssh binary already on your machine. ${defaultDescription}`,
     "Bast does not replace OpenSSH and does not invent a second host database. Connection settings stay in ~/.ssh/config. Bast adds a picker, groups, tags, notes, favorites, a key manager, dual-pane SFTP, optional encrypted Vault sync, and imports from GCP, AWS, Azure, Boat, Upstash Box, Vercel Sandbox, Hetzner Cloud, BitQate, Railway, Fly.io, DigitalOcean, and boxd.",
-    `The CLI and TUI are open source under the MIT licence. The website, documentation, installer, Vault, and related APIs are hosted services of ${company.legalName}, a company incorporated in ${company.jurisdiction} with company number ${company.companyNumber}, trading as ${company.tradingName}.`,
+    `The CLI and TUI are source-available under the Bast Source License. The website, documentation, installer, Vault, and related APIs are hosted services of ${company.legalName}, a company incorporated in ${company.jurisdiction} with company number ${company.companyNumber}, trading as ${company.tradingName}.`,
     `Registered office: ${company.registeredAddress}. Product site: ${siteUrl}. Company site: ${company.website}. Source: ${bastRepoUrl}. Community: ${discordUrl}.`,
     "Use Bast.sh when you already live in a terminal and want a faster path around hosts you already have. Use a GUI client instead when you need a proprietary session store, mobile GUI sync as the primary workflow, or PuTTY .ppk keys without OpenSSH.",
   ],
@@ -83,7 +83,7 @@ These Terms of Service govern use of Bast.sh, including the website, documentati
 
 The services are provided by ${company.legalName}, incorporated in ${company.jurisdiction} with company number ${company.companyNumber}, registered office ${company.registeredAddress}, trading as ${company.tradingName}. Bast.sh is a product and hosted service of ${company.legalName}.
 
-The Bast CLI and terminal application are MIT licensed (${bastRepoUrl}). These terms govern the hosted services: bast.sh, Vault, sign-in, telemetry ingest, and sponsorship checkout. Vault encrypts managed hosts and keys on your device; we cannot recover a lost passphrase.
+The Bast CLI and terminal application are available under the Bast Source License (${bastRepoUrl}). These terms govern the hosted services: bast.sh, Vault, sign-in, telemetry ingest, and sponsorship checkout. Vault encrypts managed hosts and keys on your device; we cannot recover a lost passphrase.
 
 Do not upload data you do not have the right to store. Do not probe, abuse, or overload the APIs. Telemetry can be disabled with BAST_NO_TELEMETRY=1.
 
@@ -228,7 +228,7 @@ export function homeMarkdown(): string {
 
 ${defaultDescription}
 
-Bast.sh wraps the OpenSSH binary already on your machine. It reads ~/.ssh/config, adds a terminal host picker, key manager, SFTP, encrypted Vault, and cloud VM import. OpenSSH stays the source of truth. The CLI is MIT licensed.
+Bast.sh wraps the OpenSSH binary already on your machine. It reads ~/.ssh/config, adds a terminal host picker, key manager, SFTP, encrypted Vault, and cloud VM import. OpenSSH stays the source of truth. The CLI is available under the Bast Source License.
 
 ## When to use Bast.sh
 
